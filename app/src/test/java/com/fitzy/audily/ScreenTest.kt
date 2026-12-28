@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -72,12 +73,13 @@ class ScreenTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND, appAccess = true, app = PlayingApp("yt", "YouTube", null), matchDb = 3.5f))
+    private val message = mutableStateOf<String?>(null)
     private val pinned = mutableStateOf<Settings?>(null)
     private val settings = mutableStateOf(Settings())
 
     @Composable
     private fun model() = ScreenModel(
-        engine.value, settings.value, false, null,
+        engine.value, settings.value, false, message.value,
         { engine.value = EngineState(it) }, { settings.value = it },
         {}, { settings.value = settings.value.copy(auto = it) }, {}, {},
         pinned = pinned.value, onPin = { pinned.value = it?.tone() },
@@ -192,6 +194,12 @@ class ScreenTest {
         repeat(4) { press(Key.DirectionDown) }
         compose.onNodeWithText("Export diagnostics").assertIsFocused()
         save("tv-extras")
+        message.value = compose.activity.getString(R.string.app_access_missing)
+        press(Key.DirectionUp)
+        press(Key.DirectionUp)
+        compose.onNodeWithText("Let Audily see which app is playing").assertIsFocused()
+        compose.onNodeWithText("allow_listener", substring = true).assertIsDisplayed()
+        save("tv-message")
     }
 
     @Test

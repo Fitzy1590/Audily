@@ -58,7 +58,7 @@
     <string name="app_access">Let Audily see which app is playing</string>
     <string name="app_access_detail">Android calls this notification access. Audily never reads your notifications.</string>
     <string name="app_access_blocked">If Android won\'t let you turn it on, open Android\'s app info for Audily, tap the three dots, then Allow restricted settings.</string>
-    <string name="app_access_missing">This TV has no screen for that. From a computer, run: adb shell cmd notification allow_listener com.fitzy.audily/.audio.engine.MediaAccess</string>
+    <string name="app_access_missing">This TV has no screen for that. From a computer, run: adb shell cmd notification allow_listener com.fitzy.audily/com.fitzy.audily.audio.engine.MediaAccess</string>
     <string name="add_tile">Add Audily to quick settings</string>
     <string name="log_start">Start diagnostic log</string>
     <string name="log_stop">Stop diagnostic log</string>

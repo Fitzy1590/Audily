@@ -33,7 +33,7 @@ Updated 2026-12-28.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
 - The system limiter follows RMS, so loud peaks can still clip at 200% volume.
-- The Shield may have no screen for notification access. Then a computer with adb is needed.
+- Luke's Shield has no screen for notification access, so a computer with adb is needed.
 - Some video apps may pause when the quick panel opens over them.
 - Shield passthrough audio may skip Audily entirely.
 - The cloud environment has no Android SDK by default. Each new session must install it, or a setup script should.

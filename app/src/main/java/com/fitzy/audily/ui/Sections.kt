@@ -204,6 +204,8 @@ fun Tuning(model: ScreenModel) {
 @Composable
 fun Extras(model: ScreenModel, pill: Pill) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // First, because a remote cannot scroll to text below the last button.
+        model.message?.let { BasicText(it, style = Type.body.copy(color = Contour.text)) }
         if (model.engine.on && model.engine.hearing == Hearing.NOT_ALLOWED) {
             pill(stringResource(R.string.check_sound), null, Modifier.fillMaxWidth(), model.onCheckSound)
             BasicText(stringResource(R.string.check_sound_detail), style = Type.body)
@@ -231,6 +233,5 @@ fun Extras(model: ScreenModel, pill: Pill) {
         val log = if (model.logging) R.string.log_stop else R.string.log_start
         pill(stringResource(log), null, Modifier.fillMaxWidth()) { model.onLogging(!model.logging) }
         pill(stringResource(R.string.export), null, Modifier.fillMaxWidth(), model.onExport)
-        model.message?.let { BasicText(it, style = Type.body) }
     }
 }
