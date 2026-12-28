@@ -1,16 +1,23 @@
 package com.fitzy.audily
 
 import android.Manifest
+import android.app.StatusBarManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
@@ -26,22 +33,28 @@ import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EffectService
+import com.fitzy.audily.audio.engine.QuickTile
 import com.fitzy.audily.audio.engine.SettingsStore
+import com.fitzy.audily.ui.QuickPanel
 import com.fitzy.audily.ui.ScreenModel
 import com.fitzy.audily.ui.mobile.MobileScreen
+import com.fitzy.audily.ui.mobile.phonePill
 import com.fitzy.audily.ui.tv.TvScreen
+import com.fitzy.audily.ui.tv.tvPill
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class MainActivity : ComponentActivity() {
+open class MainActivity : ComponentActivity() {
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val askLevel = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && EffectService.state.value.on) EffectService.turnOn(this)
-        if (granted && autoAfterPermission) setAuto(true)
-        if (!granted && autoAfterPermission) message = getString(R.string.auto_refused)
+        // Without listening, Auto can still go by the app that is playing.
+        val possible = granted || EffectService.state.value.appAccess
+        if (possible && autoAfterPermission) SettingsStore.get(this).run { set(settings.value.copy(auto = true)) }
+        if (!possible && autoAfterPermission) message = getString(R.string.auto_refused)
         autoAfterPermission = false
     }
     private var autoAfterPermission = false
@@ -57,10 +70,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val engine by EffectService.state.collectAsState()
             val settings by store.settings.collectAsState()
+            val pins by store.pins.collectAsState()
+            val app = engine.app?.packageName
+            val quick = this is QuickActivity
             val model = ScreenModel(
                 engine, settings, logging, message,
                 onPower = ::setPower,
-                onSettings = store::set,
+                onSettings = {
+                    store.set(it)
+                    if (quick && !engine.on) setPower(true)
+                },
                 onCheckSound = { askLevel.launch(Manifest.permission.RECORD_AUDIO) },
                 onAuto = ::setAuto,
                 onLogging = {
@@ -68,8 +87,21 @@ class MainActivity : ComponentActivity() {
                     logging = it
                 },
                 onExport = ::export,
+                pinned = pins[app],
+                onPin = {
+                    if (app != null) {
+                        store.pin(app, it)
+                        if (it != null) store.set(it.copy(auto = true))
+                    }
+                },
+                onAppAccess = ::askAppAccess,
+                onAddTile = if (isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else ::addTile,
             )
-            if (isTv) {
+            if (quick) {
+                val edge = if (isTv) 48.dp else 16.dp
+                val padding = WindowInsets.safeDrawing.add(WindowInsets(edge, edge, edge, edge)).asPaddingValues()
+                QuickPanel(model, if (isTv) tvPill else phonePill, isTv, padding, ::finish)
+            } else if (isTv) {
                 TvScreen(model)
             } else {
                 val tabletop by remember { tabletop() }.collectAsState(false)
@@ -108,6 +140,23 @@ class MainActivity : ComponentActivity() {
         val store = SettingsStore.get(this)
         store.set(store.settings.value.copy(auto = on))
     }
+
+    private fun askAppAccess() {
+        message = getString(R.string.app_access_blocked)
+        try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        } catch (_: ActivityNotFoundException) {
+            message = getString(R.string.app_access_missing)
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun addTile() = getSystemService(StatusBarManager::class.java).requestAddTileService(
+        ComponentName(this, QuickTile::class.java),
+        getString(R.string.app_name),
+        Icon.createWithResource(this, R.drawable.ic_notification),
+        mainExecutor,
+    ) {}
 
     private fun export() {
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()

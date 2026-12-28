@@ -14,11 +14,11 @@
     <string name="problem_update">this device refused a change (%1$s)</string>
     <string name="problem_control">another sound app is in control. Turn it off to use Audily</string>
     <string name="problem_disabled">Android turned the effect off</string>
-    <string name="problem_skipped">this sound skips Audily. The app may be sending it straight to your TV or receiver</string>
+    <string name="problem_skipped">this sound skips Audily. The app may be sending surround sound straight to your TV or soundbar. On a Shield, set surround to Never in Advanced sound settings</string>
 
     <string name="presets">Preset</string>
     <string name="auto">Auto</string>
-    <string name="auto_detail">Auto never picks Sports or Night.</string>
+    <string name="auto_detail">Auto uses the sound you kept for each app, then goes by what it hears. It never picks Sports or Night itself.</string>
     <string name="preset_tv">TV / News</string>
     <string name="preset_movies">Movies</string>
     <string name="preset_music">Music</string>
@@ -45,6 +45,14 @@
     <string name="check_sound">Check sound reaches Audily</string>
     <string name="check_sound_detail">Android asks for microphone access. Audily never listens to the microphone.</string>
     <string name="auto_refused">Auto needs microphone access to read what is playing. You can allow it in Android\'s settings for Audily.</string>
+    <string name="quick_name">Audily presets</string>
+    <string name="pin">Always use %1$s for %2$s</string>
+    <string name="pin_kept">Always using %1$s for %2$s</string>
+    <string name="app_access">Let Audily see which app is playing</string>
+    <string name="app_access_detail">Android calls this notification access. Audily never reads your notifications.</string>
+    <string name="app_access_blocked">If Android won\'t let you turn it on, open Android\'s app info for Audily, tap the three dots, then Allow restricted settings.</string>
+    <string name="app_access_missing">This TV has no screen for that. From a computer, run: adb shell cmd notification allow_listener com.fitzy.audily/.audio.engine.MediaAccess</string>
+    <string name="add_tile">Add Audily to quick settings</string>
     <string name="log_start">Start diagnostic log</string>
     <string name="log_stop">Stop diagnostic log</string>
     <string name="export">Export diagnostics</string>

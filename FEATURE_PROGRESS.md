@@ -21,14 +21,17 @@ Updated 2026-12-28.
 - [x] Fold and TV interface. Not yet seen on a device
 - [ ] Tune the preset values by ear
 - [x] Content analyzer and automatic presets. Not yet tried on a device
-- [ ] Studio engine and player
+- [x] Playing app, a sound per app, and the quick panel. Not yet tried on a device
+- [x] Compression that follows the device volume. Not yet heard on a device
+- Dropped by Luke: studio engine and player
 
 ## Open risks
 
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
 - The system limiter follows RMS, so loud peaks can still clip at 200% volume.
-- The hum notch switch in SPEC.md is not built.
+- The Shield may have no screen for notification access. Then a computer with adb is needed.
+- Some video apps may pause when the quick panel opens over them.
 - Shield passthrough audio may skip Audily entirely.
 - The cloud environment has no Android SDK by default. Each new session must install it, or a setup script should.
 - Debug builds are signed with a key made per machine, so a build from another session needs the old app uninstalled first.

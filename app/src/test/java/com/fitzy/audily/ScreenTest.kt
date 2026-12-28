@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,9 +31,13 @@ import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.PlayingApp
+import com.fitzy.audily.ui.QuickPanel
 import com.fitzy.audily.ui.ScreenModel
 import com.fitzy.audily.ui.mobile.MobileScreen
+import com.fitzy.audily.ui.mobile.phonePill
 import com.fitzy.audily.ui.tv.TvScreen
+import com.fitzy.audily.ui.tv.tvPill
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,7 +71,8 @@ class ScreenTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND))
+    private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND, appAccess = true, app = PlayingApp("yt", "YouTube", null)))
+    private val pinned = mutableStateOf<Settings?>(null)
     private val settings = mutableStateOf(Settings())
 
     @Composable
@@ -73,6 +80,7 @@ class ScreenTest {
         engine.value, settings.value, false, null,
         { engine.value = EngineState(it) }, { settings.value = it },
         {}, { settings.value = settings.value.copy(auto = it) }, {}, {},
+        pinned = pinned.value, onPin = { pinned.value = it?.tone() },
     )
 
     private fun phone(tabletop: Boolean = false) =
@@ -180,9 +188,40 @@ class ScreenTest {
         save("tv-auto")
         press(Key.DirectionLeft)
         compose.onNodeWithText("Turn off").assertIsFocused()
-        repeat(3) { press(Key.DirectionDown) }
+        repeat(4) { press(Key.DirectionDown) }
         compose.onNodeWithText("Export diagnostics").assertIsFocused()
         save("tv-extras")
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h880dp-420dpi")
+    fun `the quick panel stays open after a choice and keeps it for the app`() {
+        var closed = false
+        compose.setContent { QuickPanel(model(), phonePill, tv = false, PaddingValues(16.dp)) { closed = true } }
+        compose.onNodeWithText("Movies").performClick().assertIsSelected()
+        compose.onNodeWithText("Always use Movies for YouTube").performClick()
+        compose.onNodeWithText("Always using Movies for YouTube").assertIsSelected()
+        assertEquals(Preset.MOVIES, pinned.value?.preset)
+        assertTrue(!closed)
+        save("quick")
+        compose.onRoot().performTouchInput { click(Offset(centerX, 20f)) }
+        assertTrue(closed)
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun `the quick panel works with a remote`() {
+        compose.setContent { QuickPanel(model(), tvPill, tv = true, PaddingValues(48.dp)) {} }
+        compose.onNodeWithText("Turn off").assertIsFocused()
+        press(Key.DirectionDown)
+        compose.onNodeWithText("Auto").assertIsFocused()
+        repeat(2) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter)
+        save("tv-quick")
+        assertTrue(settings.value.preset in listOf(Preset.MUSIC, Preset.SPORTS))
+        repeat(2) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter)
+        assertEquals(settings.value.preset, pinned.value?.preset)
     }
 
     private fun volumeFocused() =

@@ -17,6 +17,33 @@ class SettingsStore private constructor(context: Context) {
     private val mutable = MutableStateFlow(read())
     val settings: StateFlow<Settings> = mutable.asStateFlow()
 
+    /** The sound the user chose for each app, by package name. Volume is not part of it. */
+    private val mutablePins = MutableStateFlow(readPins())
+    val pins: StateFlow<Map<String, Settings>> = mutablePins.asStateFlow()
+
+    /** Null forgets the app. */
+    fun pin(packageName: String, value: Settings?) {
+        mutablePins.value = if (value == null) pins.value - packageName else pins.value + (packageName to value.tone())
+        prefs.edit {
+            if (value == null) {
+                remove(PIN + packageName)
+            } else {
+                putString(PIN + packageName, with(value) { "$preset;$speechLiftDb;$warmthDb;$deEsser" })
+            }
+        }
+    }
+
+    private fun readPins() = prefs.all.filterKeys { it.startsWith(PIN) }.mapNotNull { (key, value) ->
+        val parts = (value as? String).orEmpty().split(";")
+        val preset = Preset.entries.find { it.name == parts[0] } ?: return@mapNotNull null
+        key.removePrefix(PIN) to Settings(
+            preset,
+            parts.getOrNull(1)?.toFloatOrNull() ?: preset.speechLiftDb,
+            parts.getOrNull(2)?.toFloatOrNull() ?: preset.warmthDb,
+            DeEsser.entries.find { it.name == parts.getOrNull(3) } ?: preset.deEsser,
+        )
+    }.toMap()
+
     fun set(value: Settings) {
         mutable.value = value
         prefs.edit {
@@ -42,6 +69,8 @@ class SettingsStore private constructor(context: Context) {
     }
 
     companion object {
+        private const val PIN = "app:"
+
         @Volatile private var instance: SettingsStore? = null
 
         fun get(context: Context): SettingsStore = instance ?: synchronized(this) {

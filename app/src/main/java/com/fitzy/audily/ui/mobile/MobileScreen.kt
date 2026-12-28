@@ -65,10 +65,10 @@ fun MobileScreen(model: ScreenModel, tabletop: Boolean, padding: PaddingValues) 
                 Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
                     Header(model)
                     CurveCard(model, 240.dp)
-                    Extras(model, pill)
+                    Extras(model, phonePill)
                 }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(16.dp)) {
-                    Presets(model, pill)
+                    Presets(model, phonePill)
                     Tuning(model)
                 }
             }
@@ -83,9 +83,9 @@ fun MobileScreen(model: ScreenModel, tabletop: Boolean, padding: PaddingValues) 
 
 @Composable
 private fun Controls(model: ScreenModel) {
-    Presets(model, pill)
+    Presets(model, phonePill)
     Tuning(model)
-    Extras(model, pill)
+    Extras(model, phonePill)
 }
 
 @Composable
@@ -114,7 +114,7 @@ private fun PowerSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-private val pill: Pill = { text, selected, modifier, onClick ->
+val phonePill: Pill = { text, selected, modifier, onClick ->
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val action = if (selected == null) {

@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
+import android.media.session.MediaSession
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
@@ -93,6 +96,35 @@ class EffectServiceTest {
         val stop = shadowOf(service.get()).lastForegroundNotification.actions.single().actionIntent
         service.get().onStartCommand(shadowOf(stop).savedIntent, 0, 2)
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        service.destroy()
+    }
+
+    @Test
+    fun `Auto uses the sound kept for the playing app and keeps the volume`() {
+        val manager = app.getSystemService(MediaSessionManager::class.java)
+        val session = MediaSession(app, "player")
+        val controller = session.controller
+        shadowOf(controller).setPackageName("com.example.player")
+        shadowOf(controller).setPlaybackState(
+            PlaybackState.Builder().setState(PlaybackState.STATE_PLAYING, 0, 1f).build(),
+        )
+        shadowOf(manager).addController(controller)
+        val store = SettingsStore.get(app)
+        val kept = Settings(Preset.SPORTS, warmthDb = 5f)
+        store.pin("com.example.player", kept)
+        store.set(Settings(Preset.MUSIC, volumePercent = 150, auto = true))
+
+        val service = Robolectric.buildService(EffectService::class.java, Intent()).create().startCommand(0, 1)
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals("com.example.player", EffectService.state.value.app?.packageName)
+        assertEquals(kept.copy(volumePercent = 150, auto = true), store.settings.value)
+
+        // A preset chosen by hand stays, whatever is kept.
+        store.set(store.settings.value.with(Preset.NIGHT))
+        ShadowLooper.idleMainLooper(2, TimeUnit.SECONDS)
+        assertEquals(Preset.NIGHT, store.settings.value.preset)
+        store.pin("com.example.player", null)
+        assertTrue(store.pins.value.isEmpty())
         service.destroy()
     }
 }

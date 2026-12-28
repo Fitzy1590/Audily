@@ -49,4 +49,7 @@ data class Settings(
     val auto: Boolean = false,
 ) {
     fun with(preset: Preset, auto: Boolean = false) = Settings(preset, volumePercent = volumePercent, auto = auto)
+
+    /** Only what shapes the sound, for comparing and remembering. */
+    fun tone() = copy(volumePercent = 100, auto = false)
 }

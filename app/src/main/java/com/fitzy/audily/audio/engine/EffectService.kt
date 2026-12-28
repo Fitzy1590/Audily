@@ -1,6 +1,7 @@
 package com.fitzy.audily.audio.engine
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -19,13 +20,14 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
-import com.fitzy.audily.MainActivity
+import com.fitzy.audily.QuickActivity
 import com.fitzy.audily.R
 import com.fitzy.audily.audio.analyzer.ContentAudioAnalyzer
 import com.fitzy.audily.audio.analyzer.ContentHint
 import com.fitzy.audily.audio.dsp.DynamicsProcessor
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
+import com.fitzy.audily.audio.dsp.Settings
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +42,9 @@ data class EngineState(
     val on: Boolean = false,
     val problem: EffectProblem? = null,
     val hearing: Hearing = Hearing.NOT_ALLOWED,
+    /** True when Android lets Audily see which app is playing. */
+    val appAccess: Boolean = false,
+    val app: PlayingApp? = null,
 )
 
 /** Keeps the effect attached while other apps are on screen. */
@@ -53,10 +58,12 @@ class EffectService : Service() {
     private var retried = false
     private var output: OutputLevel? = null
     private var soundCheck = SoundCheck()
+    private var mixVolume = MixVolume()
+    private var mixDb = 0f
 
     private val reattach = Runnable {
         Diagnostics.record("reattach")
-        processor.attach(store.settings.value)
+        processor.attach(store.settings.value, mixDb)
         output?.release()
         output = null
         openLevel()
@@ -68,6 +75,7 @@ class EffectService : Service() {
             if (state.value.problem == null && !processor.hasControl) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
             checkSound()
             hint = contentHint()
+            checkApp()
             handler.postDelayed(this, POLL_MS)
         }
     }
@@ -77,7 +85,7 @@ class EffectService : Service() {
     private val analyze = object : Runnable {
         override fun run() {
             val settings = store.settings.value
-            val listening = settings.auto && audio.isMusicActive
+            val listening = settings.auto && audio.isMusicActive && appChoice() == null
             val frame = if (listening) output?.frame() else null
             if (frame == null) {
                 analyzer.reset()
@@ -120,10 +128,10 @@ class EffectService : Service() {
         if (!state.value.on) {
             Diagnostics.record("on")
             mutableState.value = EngineState(on = true)
-            processor.attach(store.settings.value)
+            processor.attach(store.settings.value, mixDb)
             scope.launch {
                 store.settings.drop(1).collect { settings ->
-                    processor.update(settings)
+                    processor.update(settings, mixDb)
                     showNotification(settings.preset)
                 }
             }
@@ -150,7 +158,7 @@ class EffectService : Service() {
         val controlReturned = problem == null && state.value.problem?.kind == EffectProblem.Kind.CONTROL_LOST
         mutableState.update { it.copy(problem = problem) }
         when {
-            controlReturned -> handler.post { processor.update(store.settings.value) }
+            controlReturned -> handler.post { processor.update(store.settings.value, mixDb) }
             // Try once, then leave the reason on screen. Never fight another app for control.
             problem?.kind == EffectProblem.Kind.DISABLED && !retried -> {
                 retried = true
@@ -164,11 +172,46 @@ class EffectService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         output = OutputLevel.open()
         soundCheck = SoundCheck()
+        mixVolume = MixVolume()
         mutableState.update { it.copy(hearing = if (output == null) Hearing.UNAVAILABLE else Hearing.QUIET) }
+    }
+
+    /** What Auto should use for the playing app, or null to go by the sound. */
+    private fun appChoice(): Settings? {
+        val app = state.value.app ?: return null
+        return store.pins.value[app.packageName] ?: app.usual?.let { Settings(it) }
+    }
+
+    private fun checkApp() {
+        val app = playingApp()
+        if (app?.packageName != state.value.app?.packageName) Diagnostics.record("app ${app?.packageName}")
+        mutableState.update { it.copy(appAccess = hasMediaAccess(), app = app) }
+        val settings = store.settings.value
+        val choice = appChoice()
+        if (settings.auto && choice != null && choice != settings.tone()) {
+            store.set(choice.copy(volumePercent = settings.volumePercent, auto = true))
+        }
+    }
+
+    /** The volume of the phone's own speaker or a cable. Bluetooth and HDMI devices set their own. */
+    @SuppressLint("WrongConstant") // Lint cannot see that softwareVolume holds output types only.
+    private fun deviceVolumeDb(): Float? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val type = audio.getAudioDevicesForAttributes(media).singleOrNull()?.type ?: return null
+        if (type !in softwareVolume) return null
+        val index = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        return audio.getStreamVolumeDb(AudioManager.STREAM_MUSIC, index, type)
     }
 
     private fun checkSound() {
         val peak = output?.peakDb() ?: return
+        val mix = mixVolume.add(deviceVolumeDb(), peak)
+        if (mix != mixDb) {
+            Diagnostics.record("mix volume $mix dB, peak $peak dB")
+            mixDb = mix
+            processor.update(store.settings.value, mixDb)
+        }
         val muted = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
             store.settings.value.volumePercent == 0
         val hearing = soundCheck.add(SystemClock.elapsedRealtime(), peak, audio.isMusicActive && !muted)
@@ -192,7 +235,7 @@ class EffectService : Service() {
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
         val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
+            this, 0, Intent(this, QuickActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
             this, 1, Intent(this, EffectService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
@@ -217,6 +260,11 @@ class EffectService : Service() {
         private const val ACTION_STOP = "stop"
         private const val POLL_MS = 1_000L
         private const val SETTLE_MS = 1_000L
+        private val softwareVolume = setOf(
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        )
 
         private val mutableState = MutableStateFlow(EngineState())
         val state: StateFlow<EngineState> = mutableState.asStateFlow()

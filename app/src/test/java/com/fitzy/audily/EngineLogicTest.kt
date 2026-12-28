@@ -1,5 +1,6 @@
 package com.fitzy.audily
 
+import android.content.pm.ApplicationInfo
 import com.fitzy.audily.audio.dsp.CompressorBand
 import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
@@ -10,7 +11,9 @@ import com.fitzy.audily.audio.dsp.volumeDb
 import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.MixVolume
 import com.fitzy.audily.audio.engine.SoundCheck
+import com.fitzy.audily.audio.engine.usualPreset
 import com.fitzy.audily.ui.gainAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -109,5 +112,36 @@ class EngineLogicTest {
         Diagnostics.record("after")
         assertTrue("after" in Diagnostics.report("1", EngineState(), Settings()))
         Diagnostics.on = false
+    }
+
+    @Test
+    fun `speech is evened out as much at low volume as at full volume`() {
+        for (preset in Preset.entries) {
+            val full = Settings(preset).plan().compressor
+            val quiet = Settings(preset).plan(mixDb = -20f).compressor
+            full.zip(quiet).forEach { (a, b) -> assertEquals(a.gainAt(-14f), b.gainAt(-34f), 0.01f) }
+        }
+    }
+
+    @Test
+    fun `device volume is followed until the mix proves it is applied later`() {
+        val follows = MixVolume()
+        repeat(5) { assertEquals(-20f, follows.add(-20f, peakDb = -21f)) }
+        // Sound from before a change is still in the first reading.
+        assertEquals(-30f, follows.add(-30f, peakDb = -21f))
+        assertEquals(-30f, follows.add(-30f, peakDb = -31f))
+        assertEquals(0f, follows.add(null, peakDb = -1f))
+
+        val later = MixVolume()
+        repeat(2) { later.add(-20f, peakDb = -2f) }
+        assertEquals(0f, later.add(-20f, peakDb = -2f))
+        assertEquals(0f, later.add(-25f, peakDb = -40f))
+    }
+
+    @Test
+    fun `only apps with one kind of sound have a usual preset`() {
+        assertEquals(Preset.MOVIES, usualPreset("com.netflix.ninja"))
+        assertEquals(Preset.GAMING, usualPreset("any", ApplicationInfo.CATEGORY_GAME))
+        assertEquals(null, usualPreset("com.google.android.youtube.tv", ApplicationInfo.CATEGORY_VIDEO))
     }
 }

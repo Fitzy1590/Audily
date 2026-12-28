@@ -59,24 +59,24 @@ fun TvScreen(model: ScreenModel) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Title(model, Modifier.weight(1f))
                     val power = if (model.engine.on) R.string.turn_off else R.string.turn_on
-                    pill(stringResource(power), null, Modifier.focusRequester(first)) { model.onPower(!model.engine.on) }
+                    tvPill(stringResource(power), null, Modifier.focusRequester(first)) { model.onPower(!model.engine.on) }
                 }
                 CurveCard(model, 140.dp)
-                Extras(model, pill)
+                Extras(model, tvPill)
             }
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 27.dp),
                 Arrangement.spacedBy(16.dp),
             ) {
                 // Without this, Left goes to a slider, which keeps Left for itself.
-                Presets(model, pill, Modifier.focusProperties { left = first })
+                Presets(model, tvPill, Modifier.focusProperties { left = first })
                 Tuning(model)
             }
         }
     }
 }
 
-private val pill: Pill = { text, selected, modifier, onClick ->
+val tvPill: Pill = { text, selected, modifier, onClick ->
     val chosen = selected == true
     val fill = if (chosen) Contour.gold else Contour.surface
     val ink = if (chosen) Contour.canvas else Contour.text

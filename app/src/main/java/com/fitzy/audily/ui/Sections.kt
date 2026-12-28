@@ -51,6 +51,12 @@ data class ScreenModel(
     val onAuto: (Boolean) -> Unit,
     val onLogging: (Boolean) -> Unit,
     val onExport: () -> Unit,
+    /** The sound kept for the playing app. */
+    val pinned: Settings? = null,
+    val onPin: (Settings?) -> Unit = {},
+    val onAppAccess: () -> Unit = {},
+    /** Null where the device has no quick settings panel to add to. */
+    val onAddTile: (() -> Unit)? = null,
 )
 
 /** A button drawn by the phone or the TV screen in its own way. [selected] is null for plain actions. */
@@ -142,6 +148,13 @@ fun Presets(model: ScreenModel, pill: Pill, autoModifier: Modifier = Modifier) {
                 }
             }
         }
+        model.engine.app?.let { app ->
+            val kept = model.pinned == model.settings.tone()
+            val text = if (kept) R.string.pin_kept else R.string.pin
+            pill(stringResource(text, stringResource(model.settings.preset.label), app.name), kept, Modifier.fillMaxWidth()) {
+                model.onPin(if (kept) null else model.settings)
+            }
+        }
     }
 }
 
@@ -177,6 +190,11 @@ fun Extras(model: ScreenModel, pill: Pill) {
             pill(stringResource(R.string.check_sound), null, Modifier.fillMaxWidth(), model.onCheckSound)
             BasicText(stringResource(R.string.check_sound_detail), style = Type.body)
         }
+        if (model.engine.on && !model.engine.appAccess) {
+            pill(stringResource(R.string.app_access), null, Modifier.fillMaxWidth(), model.onAppAccess)
+            BasicText(stringResource(R.string.app_access_detail), style = Type.body)
+        }
+        model.onAddTile?.let { pill(stringResource(R.string.add_tile), null, Modifier.fillMaxWidth(), it) }
         val log = if (model.logging) R.string.log_stop else R.string.log_start
         pill(stringResource(log), null, Modifier.fillMaxWidth()) { model.onLogging(!model.logging) }
         pill(stringResource(R.string.export), null, Modifier.fillMaxWidth(), model.onExport)
