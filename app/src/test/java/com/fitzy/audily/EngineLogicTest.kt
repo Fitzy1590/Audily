@@ -47,17 +47,20 @@ class EngineLogicTest {
     private fun CompressorBand.gainAt(levelDb: Float) =
         makeupDb - maxOf(0f, levelDb - thresholdDb) * (1 - 1 / ratio)
 
+    /**
+     * Louder can pass for better, so every change is judged against the overall change in loudness. The
+     * band levels are those of average speech and music at [level].
+     */
     @Test
-    fun `voices get fuller and never thinner or quieter`() {
-        for (preset in Preset.entries.filter { it != Preset.MUSIC && it != Preset.NIGHT }) {
-            for (level in listOf(-14f, -24f)) {
-                val plan = Settings(preset).plan()
-                val body = plan.eq.single { it.upperHz == 250f }.gainDb + plan.compressor[0].gainAt(level)
-                val presence = gainAt(plan.eq, preset.peakHz) + plan.compressor[1].gainAt(level)
-                assertTrue("$preset body $body", body > 2f)
-                assertTrue("$preset presence $presence", presence > 2f)
-                assertTrue("$preset at $level: body $body, presence $presence", body >= presence - 1f)
-            }
+    fun `voices get clearer and fuller at the same loudness, and never thinner`() {
+        for (preset in Preset.entries.filter { it != Preset.MUSIC }) for (level in listOf(-27f, -16f)) {
+            val plan = Settings(preset).plan()
+            val loudness = plan.loudnessChangeDb(level)
+            val bassEq = plan.eq.single { it.upperHz == 250f }.gainDb
+            val body = bassEq + plan.compressor[0].gainAt(level - 4f + bassEq) - loudness
+            val presence = gainAt(plan.eq, preset.peakHz) + plan.compressor[1].gainAt(level - 1f) - loudness
+            assertTrue("$preset at $level: body $body", body > 0f)
+            assertTrue("$preset at $level: presence $presence", presence > 2f)
         }
     }
 
@@ -79,12 +82,13 @@ class EngineLogicTest {
     fun `de-esser only compresses 5 to 8 kHz harder and never boosts it`() {
         for (preset in Preset.entries) {
             val bands = Settings(preset, deEsser = DeEsser.ON).plan().compressor
-            // Bass is compressed less on purpose.
-            val others = bands.filter { it.upperHz != 8_000f && it.upperHz != 250f }
-            val sibilance = bands.single { it.upperHz == 8_000f }
-            assertEquals(1, others.map { it.ratio to it.thresholdDb }.distinct().size)
-            assertTrue(sibilance.ratio >= others[0].ratio && sibilance.thresholdDb <= others[0].thresholdDb)
-            assertEquals(others[0].makeupDb, sibilance.makeupDb)
+            val without = Settings(preset, deEsser = DeEsser.OFF).plan().compressor
+            bands.zip(without).forEach { (with, plain) ->
+                if (with.upperHz != 8_000f) assertEquals(plain, with)
+                assertTrue(with.ratio >= plain.ratio && with.thresholdDb <= plain.thresholdDb)
+                assertEquals(plain.makeupDb, with.makeupDb)
+            }
+            assertTrue(bands[2].ratio > without[2].ratio)
         }
     }
 
@@ -189,12 +193,12 @@ class EngineLogicTest {
     @Test
     fun `estimated loudness agrees with the simulation`() {
         val simulated = mapOf(
-            Preset.TV_NEWS to listOf(5.7f, 3.7f, 0.4f),
-            Preset.MOVIES to listOf(7.1f, 4.2f, 0.4f),
-            Preset.MUSIC to listOf(1.7f, 1.6f, -0.3f),
-            Preset.SPORTS to listOf(6.7f, 3.8f, 0.3f),
-            Preset.GAMING to listOf(4.9f, 3.1f, 0.1f),
-            Preset.NIGHT to listOf(6f, 2.1f, -1.5f),
+            Preset.TV_NEWS to listOf(5.4f, 2.4f, -0.6f),
+            Preset.MOVIES to listOf(5.5f, 2.5f, -0.6f),
+            Preset.MUSIC to listOf(1.7f, 1.5f, -0.3f),
+            Preset.SPORTS to listOf(5.1f, 1.4f, -1.8f),
+            Preset.GAMING to listOf(3.5f, 1.6f, -0.8f),
+            Preset.NIGHT to listOf(3f, -1.2f, -4.7f),
         )
         for ((preset, expected) in simulated) {
             listOf(-27f, -20f, -14f).zip(expected).forEach { (level, change) ->

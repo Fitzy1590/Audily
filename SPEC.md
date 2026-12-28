@@ -40,7 +40,7 @@ Evidence:
 2. **Under 10 ms of delay, or "zero delay".** Android runs the effect, so Audily cannot set its delay. It must be measured.
 3. **32-bit float chain and linear-phase filter.** Not possible on other apps' sound.
 4. **Bit-perfect Music preset versus 48 kHz resampling and 200% volume.** Each of those changes the samples. Luke chose on 2026-12-28 to make music full and rich, so the Music preset adds gentle tone changes, without compression. Turning Audily off is the way to hear music untouched.
-5. **+12 dB speech lift plus 200% volume.** Together they can add 18 dB. The limiter is always on, and the default lift is at most +4.5 dB.
+5. **+12 dB speech lift plus 200% volume.** Together they can add 18 dB. The limiter is always on, and the default lift is at most +9 dB.
 6. **Compose TV 1.0.0.** `tv-material` 1.1.0 is the current stable release, so the spec uses it. [ESTABLISHED] [Source: [Compose for TV releases](https://developer.android.com/jetpack/androidx/releases/tv)]
 7. **44 dp touch targets.** Kept as the floor; 48 dp is the design size.
 
@@ -70,7 +70,7 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 
 ### Story 5: Hearing whether Audily is better or only louder (P1)
 
-Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a simulation on seven recordings, Audily made quiet sound (-27 dB) 5 to 7 dB louder with every preset but Music, and sound at -14 dB hardly louder.
+Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a simulation on seven recordings, version 0.6 made quiet sound (-27 dB) 5 to 7 dB louder with every preset but Music, and sound at -14 dB hardly louder.
 
 1. **Given** sound has played for a few seconds, **when** Luke chooses "Compare at the same loudness", **then** Original and Enhanced play about equally loud, by lowering the louder one.
 2. **Given** a comparison is running, **then** Auto, volume and loudness matching change nothing.
@@ -105,14 +105,14 @@ Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a
 
 | Preset | Speech lift | Warmth | Bass shelf | Air above 8 kHz | De-esser | Compression |
 | --- | --- | --- | --- | --- | --- | --- |
-| TV / News | +4 dB | +3 dB | +1.5 dB | +1.5 dB | Light | Light |
-| Movies | +3 dB | +2 dB | +3 dB | +1.5 dB | Light | Medium |
+| TV / News | +9 dB | +3 dB | +1.5 dB | +1.5 dB | Light | Medium |
+| Movies | +7 dB | +2.5 dB | +3 dB | +1.5 dB | Light | Medium |
 | Music | +1 dB | +1 dB | +2 dB | +1.5 dB | Off | Off |
-| Sports | +4 dB | +2.5 dB | +1 dB | +1 dB | Light | Medium |
-| Gaming | +3 dB, 2-5 kHz | +1.5 dB | +2 dB | +2 dB | Off | Light |
-| Night | +4.5 dB | +2 dB | -3 dB | 0 dB | Light | Heavy |
+| Sports | +9 dB | +3 dB | +1 dB | +1 dB | Light | Strong |
+| Gaming | +6 dB, 2-5 kHz | +1.5 dB | +2 dB | +2 dB | Off | Light |
+| Night | +9 dB | +3 dB | -3 dB | 0 dB | Light | Heavy |
 
-Retuned for version 0.3 after Luke said on 2026-12-28 that speech lift was barely better than off and that voices must not be thinned out; the goal is full and rich. Every speech lift is now balanced by warmth, and compressor make-up keeps processed sound at least as loud as the original.
+Retuned for version 0.8. On 2026-12-28 Luke compared at equal loudness and heard no real difference. The simulation agreed: at equal loudness TV / News lifted 1.6 to 4 kHz by only 1 dB, because one compressor threshold for all bands flattened the lift. Thresholds now follow the energy of each band, and the lift is 3 to 4 dB at equal loudness with 125 to 250 Hz also up by 2.5 to 3.5 dB. Voices must still not be thinned out.
 
 Auto chooses between TV / News, Movies, Music and Gaming only. It uses how much the level moves between captures, the share of bass, and whether the app declares a film, speech or a game. It never chooses Sports, which sound alone cannot tell from other speech, or Night. With notification access, Android also names the playing app. Auto then uses the sound Luke kept for that app first, Movies for the main film apps, Gaming for games and TV / News for news apps. Only then does it go by the sound.
 

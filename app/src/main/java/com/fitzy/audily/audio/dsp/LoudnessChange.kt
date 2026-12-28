@@ -23,7 +23,7 @@ private const val LIMITER_DB = -10f
 /**
  * How much louder this plan makes typical sound whose average level is [levelDb], in dB. Audily never
  * sees the processed sound, so this is an estimate. Against a simulation of Android's effect on seven
- * recordings, from -30 to -12 dB, it was within 1.6 dB nine times in ten and at most 2.5 dB out.
+ * recordings, from -27 to -14 dB, it was within 1.7 dB nine times in ten and at most 2.1 dB out.
  */
 fun EffectPlan.loudnessChangeDb(levelDb: Float): Float {
     val moments = aroundAverage.map { power(it) to power(it + changeAt(levelDb + it)) }

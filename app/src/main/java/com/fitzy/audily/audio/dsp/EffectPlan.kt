@@ -64,19 +64,28 @@ private fun ramp(hz: Float, from: Float, to: Float): Float {
     return t * t * (3 - 2 * t)
 }
 
+/**
+ * Speech has far less energy above 5 kHz than below it. With one threshold for all bands only the middle
+ * would be compressed, which dulls the 1 to 4 kHz lift and lets the top end stick out.
+ */
+private const val SIBILANCE_OFFSET_DB = -12f
+private const val AIR_OFFSET_DB = -17f
+private const val DE_ESSER_THRESHOLD_DB = -34f
+
 private fun Settings.compressorBands(): List<CompressorBand> {
     val base = preset.compression
-    val sibilance = when (deEsser) {
-        DeEsser.OFF -> base.ratio to base.thresholdDb
-        DeEsser.LIGHT -> maxOf(3f, base.ratio) to minOf(-26f, base.thresholdDb)
-        DeEsser.ON -> maxOf(5f, base.ratio) to minOf(-34f, base.thresholdDb)
+    val deEssRatio = when (deEsser) {
+        DeEsser.OFF -> 0f
+        DeEsser.LIGHT -> 0.5f
+        DeEsser.ON -> 2f
     }
     return listOf(250f, 5_000f, 8_000f, 20_000f).map { upper ->
         val (ratio, threshold) = when (upper) {
             // Bass carries the most level, so full compression there would thin the sound.
             250f -> 1 + (base.ratio - 1) / 2 to base.thresholdDb
-            8_000f -> sibilance
-            else -> base.ratio to base.thresholdDb
+            5_000f -> base.ratio to base.thresholdDb
+            8_000f -> base.ratio + deEssRatio to minOf(base.thresholdDb, DE_ESSER_THRESHOLD_DB) + SIBILANCE_OFFSET_DB
+            else -> base.ratio to base.thresholdDb + AIR_OFFSET_DB
         }
         CompressorBand(upper, ratio, threshold, base.makeupDb)
     }
