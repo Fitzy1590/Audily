@@ -64,7 +64,7 @@ The device's own output delay is extra. The system engine's delay is not documen
 
 - Audio thread: chain only. No allocation, locks or logging.
 - Analyzer: one background thread. Emits band levels and a preset candidate.
-- Interface: collects state. Spectrum values are read in the draw phase.
+- Interface: collects state. Curve values are read in the draw phase.
 
 ## Build order after the vote
 

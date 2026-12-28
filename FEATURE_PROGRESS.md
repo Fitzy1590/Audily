@@ -9,7 +9,8 @@ Updated 2026-12-28.
 - [x] Path-scoped rules, settings and build stop hook
 - [x] `SPEC.md` and `ARCHITECTURE.md`
 - [x] `VOTING_CARD.html` with four themes
-- [ ] Luke's vote: option and theme
+- [x] Theme vote: 3. Contour
+- [ ] Option vote: A or B
 
 ## Phase 2: code, blocked by the vote
 
