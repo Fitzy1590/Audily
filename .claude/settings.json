@@ -1,0 +1,29 @@
+{
+  "model": "opusplan",
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "haiku"
+  },
+  "permissions": {
+    "deny": [
+      "Read(*.env*)",
+      "Read(*.jks)",
+      "Read(*.p12)",
+      "Read(secrets/**)",
+      "Edit(.github/workflows/**)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/verify-build.sh",
+            "args": [],
+            "timeout": 600
+          }
+        ]
+      }
+    ]
+  }
+}
