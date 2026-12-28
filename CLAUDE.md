@@ -5,7 +5,7 @@ Android audio tuning app, `com.fitzy.audily`, for Galaxy Z Fold 6 and Nvidia Shi
 Read `SPEC.md` for behaviour, `ARCHITECTURE.md` for structure and `FEATURE_PROGRESS.md` for status before editing. Domain rules load from `.claude/rules/`.
 
 ## Rules
-- Luke chose option A and theme 3, Contour. Build nothing past the device test app until its results for both devices are in `FEATURE_PROGRESS.md`.
+- Luke chose option A and theme 3, Contour. Luke heard the session 0 effect on both devices on 2026-12-28. Follow the build order in `ARCHITECTURE.md`.
 - Read a file before editing it. Keep each edit under 10 changed lines where the task allows; new files are exempt.
 - Add no abstraction or feature that the spec does not ask for.
 - Never claim that an effect works on other apps until it has been heard on the real device.

@@ -1,0 +1,66 @@
+package com.fitzy.audily.audio.dsp
+
+import kotlin.math.ln
+import kotlin.math.log10
+import kotlin.math.sqrt
+
+/** An EQ band. [upperHz] is its top edge; it starts where the previous band ends. */
+data class Band(val upperHz: Float, val gainDb: Float)
+
+data class CompressorBand(
+    val upperHz: Float,
+    val ratio: Float,
+    val thresholdDb: Float,
+    val makeupDb: Float,
+)
+
+/** Every value the system effect needs for one [Settings]. */
+data class EffectPlan(val eq: List<Band>, val compressor: List<CompressorBand>, val volumeDb: Float)
+
+private const val MIN_HZ = 20f
+private const val MUTE_DB = -96f
+
+private val eqEdges = listOf(
+    120f, 250f, 400f, 630f, 800f, 1_000f, 1_250f, 1_600f, 2_000f, 2_500f, 3_150f, 4_000f, 5_000f, 8_000f, 20_000f,
+)
+
+fun Settings.plan() = EffectPlan(eqBands(), compressorBands(), volumeDb(volumePercent))
+
+fun volumeDb(percent: Int) = if (percent <= 0) MUTE_DB else 20 * log10(percent / 100f)
+
+fun Settings.eqBands(): List<Band> {
+    var lower = MIN_HZ
+    return eqEdges.map { upper ->
+        val centre = sqrt(lower * upper)
+        lower = upper
+        val bass = when {
+            upper <= 120f -> preset.shelfDb
+            upper <= 250f -> preset.shelfDb + warmthDb
+            upper <= 400f -> preset.shelfDb / 2
+            else -> 0f
+        }
+        // Half the lift at each edge of the speech band. Nothing above 5 kHz, where sibilance starts.
+        val rise = ramp(centre, preset.liftFromHz / 2, preset.liftFromHz * 1.4f)
+        val fall = if (centre < 5_000f) 1 - ramp(centre, 3_150f, 6_400f) else 0f
+        Band(upper, bass + speechLiftDb * rise * fall)
+    }
+}
+
+/** Goes smoothly from 0 at [from] to 1 at [to], measured in octaves. */
+private fun ramp(hz: Float, from: Float, to: Float): Float {
+    val t = (ln(hz / from) / ln(to / from)).coerceIn(0f, 1f)
+    return t * t * (3 - 2 * t)
+}
+
+private fun Settings.compressorBands(): List<CompressorBand> {
+    val base = preset.compression
+    val sibilance = when (deEsser) {
+        DeEsser.OFF -> base.ratio to base.thresholdDb
+        DeEsser.LIGHT -> maxOf(3f, base.ratio) to minOf(-34f, base.thresholdDb)
+        DeEsser.ON -> maxOf(5f, base.ratio) to minOf(-40f, base.thresholdDb)
+    }
+    return listOf(250f, 5_000f, 8_000f, 20_000f).map { upper ->
+        val (ratio, threshold) = if (upper == 8_000f) sibilance else base.ratio to base.thresholdDb
+        CompressorBand(upper, ratio, threshold, base.makeupDb)
+    }
+}

@@ -2,7 +2,7 @@
 
 **Package**: `com.fitzy.audily`
 **Created**: 2026-12-28
-**Status**: Draft, Luke chose option A and theme 3 Contour on 2026-12-28. Waiting for the device test
+**Status**: Draft, Luke chose option A and theme 3 Contour on 2026-12-28. He heard session 0 effects work on both devices the same day
 **Targets**: Samsung Galaxy Z Fold 6, Nvidia Shield TV 2019
 
 Evidence tags: [ESTABLISHED] confirmed in a source that was opened, or calculated here. [PLAUSIBLE] inferred. [UNCERTAIN] verify before acting.
@@ -23,7 +23,8 @@ Evidence:
 - Attaching it to session 0, the global mix, logs a "deprecated" warning in the platform source. It is not documented as removed. [ESTABLISHED] [Source: [AOSP DynamicsProcessing.java](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/media/java/android/media/audiofx/DynamicsProcessing.java)]
 - Playback capture gives an app a copy of another app's audio, after a consent prompt, and only if that app allows it. The documentation describes no way to replace the original, so processed audio would play on top of it. [ESTABLISHED] for the copy, [PLAUSIBLE] for the doubling. [Source: [Capture video and audio playback](https://developer.android.com/media/platform/av-capture)]
 - Open-source projects report that Dolby passthrough and tunneled playback skip session 0 effects on TVs, and that one Android 11 TV box distorted. [UNCERTAIN] for Shield. [Source: [android-tv-volume-leveler](https://github.com/lukumaki/android-tv-volume-leveler)]
-- Nothing found confirms how session 0 behaves on the Fold 6 or the Shield. [UNCERTAIN] **A test on both devices comes before any other code.**
+- Luke ran the device test app on the Fold 6 and the Shield and heard other apps' sound change on both. Which apps were tested was not recorded. [ESTABLISHED by ear]
+- The limiter in `DynamicsProcessing` follows RMS level, not peaks, so it cannot guarantee a peak ceiling. Its threshold is set to -10 dBFS RMS to leave room for peaks. [ESTABLISHED for AOSP, a manufacturer may differ] [Source: [AOSP DPFrequency.cpp](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libeffects/dynamicsproc/dsp/DPFrequency.cpp)]
 
 ## Feature feasibility
 

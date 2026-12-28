@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -19,81 +22,138 @@ import com.fitzy.audily.MainActivity
 import com.fitzy.audily.R
 import com.fitzy.audily.audio.dsp.DynamicsProcessor
 import com.fitzy.audily.audio.dsp.EffectProblem
-import com.fitzy.audily.audio.dsp.TestSound
+import com.fitzy.audily.audio.dsp.Preset
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-sealed interface Level {
-    data object NotAllowed : Level
-    data object Unavailable : Level
-    data class Measured(val recentPeakDb: Float?) : Level
-}
-
-/** What the engine has reported. [sound] is null when Audily is off. */
+/** What the engine has reported. */
 data class EngineState(
-    val sound: TestSound? = null,
+    val on: Boolean = false,
     val problem: EffectProblem? = null,
-    val level: Level = Level.NotAllowed,
+    val hearing: Hearing = Hearing.NOT_ALLOWED,
 )
 
 /** Keeps the effect attached while other apps are on screen. */
 class EffectService : Service() {
 
+    private val scope = MainScope()
     private val handler = Handler(Looper.getMainLooper())
-    private val processor = DynamicsProcessor { problem ->
-        handler.post { mutableState.update { it.copy(problem = problem) } }
-    }
-    private val recentPeak = RecentPeak()
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private val store by lazy { SettingsStore.get(this) }
+    private val processor = DynamicsProcessor(::onHealth)
+    private var retried = false
     private var output: OutputLevel? = null
+    private var soundCheck = SoundCheck()
+
+    private val reattach = Runnable {
+        Diagnostics.record("reattach")
+        processor.attach(store.settings.value)
+        output?.release()
+        output = null
+        openLevel()
+    }
+
     private val poll = object : Runnable {
         override fun run() {
-            val peak = output?.peakDb()
-            if (peak != null) {
-                val recent = recentPeak.add(SystemClock.elapsedRealtime(), peak)
-                mutableState.update { it.copy(level = Level.Measured(recent)) }
-            }
+            // Android gives no event when its audio service restarts. Losing control is the only sign.
+            if (state.value.problem == null && !processor.hasControl) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
+            checkSound()
             handler.postDelayed(this, POLL_MS)
+        }
+    }
+
+    private val outputs = object : AudioDeviceCallback() {
+        private var ready = false
+
+        override fun onAudioDevicesAdded(added: Array<AudioDeviceInfo>) {
+            // The first call lists what is already connected.
+            if (ready) changed() else ready = true
+        }
+
+        override fun onAudioDevicesRemoved(removed: Array<AudioDeviceInfo>) = changed()
+
+        private fun changed() {
+            Diagnostics.record("output changed")
+            retried = false
+            handler.removeCallbacks(reattach)
+            handler.postDelayed(reattach, SETTLE_MS)
         }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val sound = intent?.getStringExtra(EXTRA_SOUND)?.let(TestSound::valueOf)
-        if (sound == null) {
+        if (intent?.action == ACTION_STOP) {
             stopSelf()
             return START_NOT_STICKY
         }
-        showNotification(sound)
-        if (sound != state.value.sound || state.value.problem != null) {
-            mutableState.update { it.copy(sound = sound, problem = null) }
-            processor.start(sound)
+        showNotification(store.settings.value.preset)
+        if (!state.value.on) {
+            Diagnostics.record("on")
+            mutableState.value = EngineState(on = true)
+            processor.attach(store.settings.value)
+            scope.launch {
+                store.settings.drop(1).collect { settings ->
+                    processor.update(settings)
+                    showNotification(settings.preset)
+                }
+            }
+            audio.registerAudioDeviceCallback(outputs, handler)
+            handler.post(poll)
         }
-        startLevel()
-        return START_NOT_STICKY
+        openLevel()
+        return START_STICKY
     }
 
     override fun onDestroy() {
+        scope.cancel()
+        audio.unregisterAudioDeviceCallback(outputs)
+        handler.removeCallbacksAndMessages(null)
         processor.release()
         output?.release()
-        handler.removeCallbacksAndMessages(null)
+        Diagnostics.record("off")
         mutableState.value = EngineState()
     }
 
-    private fun startLevel() {
-        if (output != null) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
-        output = OutputLevel.open()
-        if (output == null) {
-            mutableState.update { it.copy(level = Level.Unavailable) }
-        } else {
-            handler.post(poll)
+    private fun onHealth(problem: EffectProblem?) {
+        if (problem != state.value.problem) Diagnostics.record("health ${problem ?: "ok"}")
+        val controlReturned = problem == null && state.value.problem?.kind == EffectProblem.Kind.CONTROL_LOST
+        mutableState.update { it.copy(problem = problem) }
+        when {
+            controlReturned -> handler.post { processor.update(store.settings.value) }
+            // Try once, then leave the reason on screen. Never fight another app for control.
+            problem?.kind == EffectProblem.Kind.DISABLED && !retried -> {
+                retried = true
+                handler.postDelayed(reattach, SETTLE_MS)
+            }
         }
     }
 
-    private fun showNotification(sound: TestSound) {
+    private fun openLevel() {
+        if (output != null) return
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        output = OutputLevel.open()
+        soundCheck = SoundCheck()
+        mutableState.update { it.copy(hearing = if (output == null) Hearing.UNAVAILABLE else Hearing.QUIET) }
+    }
+
+    private fun checkSound() {
+        val peak = output?.peakDb() ?: return
+        val settings = store.settings.value
+        val muted = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
+            (settings.volumePercent == 0 && !settings.unprocessed)
+        val hearing = soundCheck.add(SystemClock.elapsedRealtime(), peak, audio.isMusicActive && !muted)
+        if (hearing != state.value.hearing) Diagnostics.record("hearing $hearing")
+        mutableState.update { it.copy(hearing = hearing) }
+    }
+
+    private fun showNotification(preset: Preset) {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -101,14 +161,14 @@ class EffectService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
         val stop = PendingIntent.getService(
-            this, 1, Intent(this, EffectService::class.java), PendingIntent.FLAG_IMMUTABLE,
+            this, 1, Intent(this, EffectService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(getString(R.string.notification_title, getString(sound.label)))
+            .setContentTitle(getString(R.string.notification_title, getString(preset.label)))
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, getString(R.string.notification_stop), stop).build())
+            .addAction(Notification.Action.Builder(null, getString(R.string.turn_off), stop).build())
             .build()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -120,26 +180,30 @@ class EffectService : Service() {
     companion object {
         private const val CHANNEL = "effect"
         private const val NOTIFICATION_ID = 1
-        private const val EXTRA_SOUND = "sound"
-        private const val POLL_MS = 500L
+        private const val ACTION_STOP = "stop"
+        private const val POLL_MS = 1_000L
+        private const val SETTLE_MS = 1_000L
 
         private val mutableState = MutableStateFlow(EngineState())
         val state: StateFlow<EngineState> = mutableState.asStateFlow()
 
-        /** Applies [sound], or turns Audily off when it is null. */
-        fun select(context: Context, sound: TestSound?) {
-            val intent = Intent(context, EffectService::class.java)
-            if (sound == null) {
-                context.stopService(intent)
-            } else {
-                context.startForegroundService(intent.putExtra(EXTRA_SOUND, sound.name))
-            }
+        /** Also call this after the microphone permission is granted, to start the sound check. */
+        fun turnOn(context: Context) {
+            context.startForegroundService(Intent(context, EffectService::class.java))
+        }
+
+        fun turnOff(context: Context) {
+            context.stopService(Intent(context, EffectService::class.java))
         }
     }
 }
 
-val TestSound.label: Int
+val Preset.label: Int
     get() = when (this) {
-        TestSound.MUFFLED -> R.string.sound_muffled
-        TestSound.SPEECH_LIFT -> R.string.sound_speech
+        Preset.TV_NEWS -> R.string.preset_tv
+        Preset.MOVIES -> R.string.preset_movies
+        Preset.MUSIC -> R.string.preset_music
+        Preset.SPORTS -> R.string.preset_sports
+        Preset.GAMING -> R.string.preset_gaming
+        Preset.NIGHT -> R.string.preset_night
     }

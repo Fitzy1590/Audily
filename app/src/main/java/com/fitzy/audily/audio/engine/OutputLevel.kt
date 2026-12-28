@@ -2,19 +2,33 @@ package com.fitzy.audily.audio.engine
 
 import android.media.audiofx.Visualizer
 
-/** Loudest reading over a sliding window, so a level heard in another app is still visible later. */
-class RecentPeak(private val windowMs: Long = 60_000) {
-    private val readings = ArrayDeque<Pair<Long, Float>>()
+/** What the output mix shows about the sound that is playing. */
+enum class Hearing { NOT_ALLOWED, UNAVAILABLE, QUIET, SOUND, SKIPPED }
 
-    /** Adds a reading in dB and returns the loudest one in the window, or null if it was all silence. */
-    fun add(nowMs: Long, db: Float): Float? {
-        if (db > SILENCE_DB) readings.addLast(nowMs to db)
-        while (readings.isNotEmpty() && nowMs - readings.first().first > windowMs) readings.removeFirst()
-        return readings.maxOfOrNull { it.second }
+/**
+ * Decides whether playing sound passes through the mix that Audily changes. Sound sent straight to a
+ * TV or receiver leaves the mix silent while Android still says that something is playing.
+ */
+class SoundCheck {
+    private var lastSoundMs: Long? = null
+    private var silentSinceMs: Long? = null
+
+    fun add(nowMs: Long, peakDb: Float, playing: Boolean): Hearing {
+        if (peakDb > SILENCE_DB) lastSoundMs = nowMs
+        silentSinceMs = if (playing && peakDb <= SILENCE_DB) silentSinceMs ?: nowMs else null
+        val last = lastSoundMs
+        val silentSince = silentSinceMs
+        return when {
+            silentSince != null && nowMs - silentSince >= SKIPPED_AFTER_MS -> Hearing.SKIPPED
+            last != null && nowMs - last <= RECENT_MS -> Hearing.SOUND
+            else -> Hearing.QUIET
+        }
     }
 
     private companion object {
         const val SILENCE_DB = -80f
+        const val RECENT_MS = 5_000L
+        const val SKIPPED_AFTER_MS = 10_000L
     }
 }
 

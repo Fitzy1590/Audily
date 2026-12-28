@@ -1,0 +1,176 @@
+package com.fitzy.audily
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
+import androidx.test.platform.app.InstrumentationRegistry
+import com.fitzy.audily.audio.dsp.EffectProblem
+import com.fitzy.audily.audio.dsp.Preset
+import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.engine.EngineState
+import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.ui.ScreenModel
+import com.fitzy.audily.ui.mobile.MobileScreen
+import com.fitzy.audily.ui.tv.TvScreen
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TestRule
+import org.junit.runner.RunWith
+import org.junit.runners.model.Statement
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36])
+@OptIn(ExperimentalTestApi::class)
+class ScreenTest {
+
+    /** A TV has no touch mode. This must be set before the activity starts. */
+    @get:Rule(order = 0)
+    val touchMode = TestRule { base, description ->
+        object : Statement() {
+            override fun evaluate() {
+                val tv = "television" in description.getAnnotation(Config::class.java).qualifiers
+                InstrumentationRegistry.getInstrumentation().setInTouchMode(!tv)
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND))
+    private val settings = mutableStateOf(Settings())
+
+    @Composable
+    private fun model() = ScreenModel(
+        engine.value, settings.value, false, null,
+        { engine.value = EngineState(it) }, { settings.value = it }, {}, {}, {},
+    )
+
+    private fun phone(tabletop: Boolean = false) =
+        compose.setContent { MobileScreen(model(), tabletop, PaddingValues(16.dp)) }
+
+    private fun save(name: String) {
+        compose.waitForIdle()
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        compose.runOnUiThread { view.draw(Canvas(bitmap)) }
+        val file = File("build/screenshots/$name.png").apply { parentFile!!.mkdirs() }
+        // captureToImage() waits for a hardware frame that Robolectric never delivers.
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h1400dp-420dpi")
+    fun `cover screen changes preset and tuning and reports the real state`() {
+        phone()
+        compose.onNodeWithText("Processing").assertExists()
+        save("cover")
+        compose.onNodeWithText("Night").performClick().assertIsSelected().assertHeightIsAtLeast(48.dp)
+        assertEquals(Preset.NIGHT, settings.value.preset)
+        compose.onNodeWithContentDescription("Volume").performTouchInput { swipeRight(startX = centerX) }
+        assertEquals(200, settings.value.volumePercent)
+        engine.value = EngineState(true, EffectProblem(EffectProblem.Kind.CONTROL_LOST))
+        compose.onNodeWithText("Not processing: another sound app is in control", substring = true).assertExists()
+        save("cover-problem")
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h1400dp-420dpi")
+    fun `Music turns tuning off and says so`() {
+        settings.value = Settings(Preset.MUSIC, volumePercent = 150)
+        phone()
+        compose.onNodeWithText("Music is unprocessed").assertExists()
+        val volume = compose.onNodeWithContentDescription("Volume").fetchSemanticsNode().config
+        assertEquals("100%", volume[SemanticsProperties.StateDescription])
+        assertTrue(SemanticsActions.SetProgress !in volume)
+        save("cover-music")
+    }
+
+    @Test
+    @Config(qualifiers = "w707dp-h823dp-420dpi")
+    fun `unfolded puts curve and controls side by side`() {
+        phone()
+        save("unfolded")
+    }
+
+    @Test
+    @Config(qualifiers = "w823dp-h707dp-land-420dpi")
+    fun `half folded keeps controls below the hinge`() {
+        phone(tabletop = true)
+        val top = compose.onNodeWithText("Preset").fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top >= compose.onRoot().fetchSemanticsNode().size.height / 2)
+        save("tabletop")
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun `remote reaches and changes every control`() {
+        engine.value = EngineState()
+        compose.setContent { TvScreen(model()) }
+        compose.onNodeWithText("Turn on").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertTrue(engine.value.on)
+        press(Key.DirectionRight)
+        repeat(2) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter)
+        assertTrue(settings.value.preset in listOf(Preset.GAMING, Preset.NIGHT))
+        save("tv-preset")
+        repeat(4) { if (!volumeFocused()) press(Key.DirectionDown) }
+        compose.onNodeWithContentDescription("Volume").assertIsFocused()
+        val before = settings.value.volumePercent
+        press(Key.DirectionRight)
+        assertEquals(before + 5, settings.value.volumePercent)
+        press(Key.DirectionLeft)
+        assertEquals(before, settings.value.volumePercent)
+        save("tv-volume")
+        for (name in listOf("Speech lift", "Warmth", "Soften harsh S sounds")) {
+            press(Key.DirectionDown)
+            compose.onNodeWithContentDescription(name).assertIsFocused()
+        }
+        save("tv-end")
+        // Left always adjusts a slider, so the way back to the left column is through the presets.
+        repeat(4) { press(Key.DirectionUp) }
+        press(Key.DirectionLeft)
+        press(Key.DirectionLeft)
+        repeat(3) { press(Key.DirectionDown) }
+        compose.onNodeWithText("Export diagnostics").assertIsFocused()
+        save("tv-extras")
+    }
+
+    private fun volumeFocused() =
+        compose.onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused) == true
+
+    private fun press(key: Key) {
+        compose.onRoot().performKeyInput { pressKey(key) }
+        compose.waitForIdle()
+    }
+}

@@ -1,0 +1,182 @@
+package com.fitzy.audily.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.fitzy.audily.R
+import com.fitzy.audily.audio.dsp.DeEsser
+import com.fitzy.audily.audio.dsp.EffectProblem
+import com.fitzy.audily.audio.dsp.Preset
+import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.eqBands
+import com.fitzy.audily.audio.engine.EngineState
+import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.label
+import com.fitzy.audily.ui.theme.Contour
+import com.fitzy.audily.ui.theme.Type
+
+/** True on TV, where nothing is touched and rows can sit closer together. */
+val LocalCompact = compositionLocalOf { false }
+
+/** Everything the screens show, and everything they can ask for. */
+data class ScreenModel(
+    val engine: EngineState,
+    val settings: Settings,
+    val logging: Boolean,
+    val message: String?,
+    val onPower: (Boolean) -> Unit,
+    val onSettings: (Settings) -> Unit,
+    val onCheckSound: () -> Unit,
+    val onLogging: (Boolean) -> Unit,
+    val onExport: () -> Unit,
+)
+
+/** A button drawn by the phone or the TV screen in its own way. [selected] is null for plain actions. */
+typealias Pill = @Composable (text: String, selected: Boolean?, modifier: Modifier, onClick: () -> Unit) -> Unit
+
+@Composable
+fun Title(model: ScreenModel, modifier: Modifier = Modifier) {
+    Column(modifier, Arrangement.spacedBy(4.dp)) {
+        BasicText(stringResource(R.string.app_name), style = Type.title)
+        val (text, color) = status(model.engine, model.settings)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.padding(top = 9.dp).size(8.dp).background(color, CircleShape))
+            BasicText(
+                text,
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                style = Type.body.copy(color = if (color == Contour.muted) Contour.muted else Contour.text),
+            )
+        }
+    }
+}
+
+@Composable
+private fun status(engine: EngineState, settings: Settings): Pair<String, Color> {
+    val problem = engine.problem
+        ?: EffectProblem(EffectProblem.Kind.SKIPPED).takeIf { engine.hearing == Hearing.SKIPPED && !settings.unprocessed }
+    return when {
+        !engine.on -> stringResource(R.string.status_off) to Contour.muted
+        problem != null -> stringResource(R.string.status_problem, problemText(problem)) to Contour.gold
+        settings.unprocessed -> stringResource(R.string.status_unprocessed) to Contour.muted
+        engine.hearing == Hearing.SOUND -> stringResource(R.string.status_processing) to Contour.active
+        engine.hearing == Hearing.QUIET -> stringResource(R.string.status_on) to Contour.active
+        else -> stringResource(R.string.status_on_unchecked) to Contour.active
+    }
+}
+
+@Composable
+private fun problemText(problem: EffectProblem) = when (problem.kind) {
+    EffectProblem.Kind.CREATE_FAILED -> stringResource(R.string.problem_create, problem.detail)
+    EffectProblem.Kind.ENABLE_FAILED -> stringResource(R.string.problem_enable, problem.detail)
+    EffectProblem.Kind.UPDATE_FAILED -> stringResource(R.string.problem_update, problem.detail)
+    EffectProblem.Kind.CONTROL_LOST -> stringResource(R.string.problem_control)
+    EffectProblem.Kind.DISABLED -> stringResource(R.string.problem_disabled)
+    EffectProblem.Kind.SKIPPED -> stringResource(R.string.problem_skipped)
+}
+
+@Composable
+private fun decibels(value: Float) =
+    if (value == 0f) stringResource(R.string.db_zero) else stringResource(R.string.db, value)
+
+@Composable
+fun CurveCard(model: ScreenModel, curveHeight: Dp) {
+    val settings = model.settings
+    val lift = decibels(settings.speechLiftDb)
+    val description = stringResource(R.string.curve_description, lift)
+    val note = when (settings.preset) {
+        Preset.MOVIES -> R.string.curve_movies
+        Preset.SPORTS -> R.string.curve_sports
+        Preset.MUSIC -> R.string.curve_music
+        else -> R.string.curve_caption
+    }
+    Column(
+        Modifier.background(Contour.surface, RoundedCornerShape(Contour.corner)).padding(16.dp),
+        Arrangement.spacedBy(16.dp),
+    ) {
+        GainCurve(
+            bands = { settings.eqBands() },
+            peakHz = { settings.preset.peakHz },
+            peakLabel = { lift.takeIf { settings.speechLiftDb > 0f } },
+            active = { model.engine.on && model.engine.problem == null && !settings.unprocessed },
+            modifier = Modifier.fillMaxWidth().height(curveHeight).semantics { contentDescription = description },
+        )
+        BasicText(stringResource(note), style = Type.body)
+    }
+}
+
+@Composable
+fun Presets(model: ScreenModel, pill: Pill, first: Modifier = Modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicText(stringResource(R.string.presets), style = Type.label)
+        for (pair in Preset.entries.chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (preset in pair) {
+                    val modifier = if (preset == model.settings.preset) first else Modifier
+                    pill(stringResource(preset.label), preset == model.settings.preset, modifier.weight(1f)) {
+                        model.onSettings(model.settings.with(preset))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Tuning(model: ScreenModel) {
+    val settings = model.settings
+    val enabled = !settings.unprocessed
+    val deEsserLabels = listOf(R.string.de_esser_off, R.string.de_esser_light, R.string.de_esser_on)
+    Column(Modifier.background(Contour.surface, RoundedCornerShape(Contour.corner)).padding(8.dp)) {
+        TuneSlider(
+            stringResource(R.string.volume),
+            stringResource(R.string.percent, if (enabled) settings.volumePercent else 100),
+            if (enabled) settings.volumePercent.toFloat() else 100f, 0f..200f, 5f, enabled,
+        ) { model.onSettings(settings.copy(volumePercent = it.toInt())) }
+        TuneSlider(
+            stringResource(R.string.speech_lift), decibels(settings.speechLiftDb),
+            settings.speechLiftDb, 0f..12f, 0.5f, enabled,
+        ) { model.onSettings(settings.copy(speechLiftDb = it)) }
+        TuneSlider(
+            stringResource(R.string.warmth), decibels(settings.warmthDb),
+            settings.warmthDb, 0f..6f, 0.5f, enabled,
+        ) { model.onSettings(settings.copy(warmthDb = it)) }
+        TuneSlider(
+            stringResource(R.string.de_esser), stringResource(deEsserLabels[settings.deEsser.ordinal]),
+            settings.deEsser.ordinal.toFloat(), 0f..2f, 1f, enabled,
+        ) { model.onSettings(settings.copy(deEsser = DeEsser.entries[it.toInt()])) }
+    }
+}
+
+@Composable
+fun Extras(model: ScreenModel, pill: Pill) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (model.engine.on && model.engine.hearing == Hearing.NOT_ALLOWED) {
+            pill(stringResource(R.string.check_sound), null, Modifier.fillMaxWidth(), model.onCheckSound)
+            BasicText(stringResource(R.string.check_sound_detail), style = Type.body)
+        }
+        val log = if (model.logging) R.string.log_stop else R.string.log_start
+        pill(stringResource(log), null, Modifier.fillMaxWidth()) { model.onLogging(!model.logging) }
+        pill(stringResource(R.string.export), null, Modifier.fillMaxWidth(), model.onExport)
+        model.message?.let { BasicText(it, style = Type.body) }
+    }
+}

@@ -1,6 +1,6 @@
 # Audily architecture
 
-Describes Option A as revised in `SPEC.md`: two engines behind one interface. Only the device test app (step 1 of the build order) exists.
+Describes Option A as revised in `SPEC.md`: two engines behind one interface. Steps 1 to 3 of the build order exist.
 
 ## Audio paths
 
@@ -30,9 +30,10 @@ One Gradle module, `app`. Split it only when build time or reuse gives a reason.
 ```
 app/src/main/java/com/fitzy/audily/
   audio/dsp/StudioAudioDSPChain.kt      float chain for Audily's player
-  audio/dsp/DynamicsProcessor.kt        maps a preset to DynamicsProcessing
+  audio/dsp/Preset.kt, EffectPlan.kt    preset table, and the values each setting produces
+  audio/dsp/DynamicsProcessor.kt        applies those values to DynamicsProcessing
   audio/analyzer/ContentAudioAnalyzer.kt
-  audio/engine/                         engine state, preset controller, service
+  audio/engine/                         service, settings, sound check, diagnostics
   ui/theme/                             colours, type, spacing
   ui/mobile/                            cover and unfolded layouts
   ui/tv/                                Shield layout and focus

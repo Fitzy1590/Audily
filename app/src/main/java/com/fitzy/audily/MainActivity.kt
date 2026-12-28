@@ -11,55 +11,95 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowInfoTracker
+import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EffectService
-import com.fitzy.audily.ui.ProbeScreen
+import com.fitzy.audily.audio.engine.SettingsStore
+import com.fitzy.audily.ui.ScreenModel
+import com.fitzy.audily.ui.mobile.MobileScreen
+import com.fitzy.audily.ui.tv.TvScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val askLevel = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        val sound = EffectService.state.value.sound
-        // Sending the same sound again makes the service open the level meter.
-        if (granted && sound != null) EffectService.select(this, sound)
+        if (granted && EffectService.state.value.on) EffectService.turnOn(this)
     }
+    private var message by mutableStateOf<String?>(null)
+    private var logging by mutableStateOf(Diagnostics.on)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val isTv = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK ==
             Configuration.UI_MODE_TYPE_TELEVISION
-        val device = getString(R.string.device, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE)
+        val store = SettingsStore.get(this)
         setContent {
-            val state by EffectService.state.collectAsState()
-            val padding = if (isTv) {
-                PaddingValues(horizontal = 48.dp, vertical = 27.dp)
-            } else {
-                WindowInsets.safeDrawing.add(WindowInsets(24.dp, 24.dp, 24.dp, 24.dp)).asPaddingValues()
-            }
-            ProbeScreen(
-                state = state,
-                device = device,
-                padding = padding,
-                onSelect = { sound ->
-                    if (sound != null) requestNotifications()
-                    EffectService.select(this, sound)
+            val engine by EffectService.state.collectAsState()
+            val settings by store.settings.collectAsState()
+            val model = ScreenModel(
+                engine, settings, logging, message,
+                onPower = ::setPower,
+                onSettings = store::set,
+                onCheckSound = { askLevel.launch(Manifest.permission.RECORD_AUDIO) },
+                onLogging = {
+                    Diagnostics.on = it
+                    logging = it
                 },
-                onAllowLevel = { askLevel.launch(Manifest.permission.RECORD_AUDIO) },
+                onExport = ::export,
             )
+            if (isTv) {
+                TvScreen(model)
+            } else {
+                val tabletop by remember { tabletop() }.collectAsState(false)
+                MobileScreen(
+                    model,
+                    tabletop,
+                    WindowInsets.safeDrawing.add(WindowInsets(16.dp, 16.dp, 16.dp, 16.dp)).asPaddingValues(),
+                )
+            }
         }
     }
 
-    private fun requestNotifications() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    private fun tabletop() = WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { info ->
+        info.displayFeatures.filterIsInstance<FoldingFeature>().any {
+            it.state == FoldingFeature.State.HALF_OPENED && it.orientation == FoldingFeature.Orientation.HORIZONTAL
+        }
+    }
+
+    private fun setPower(on: Boolean) {
+        if (!on) return EffectService.turnOff(this)
         val permission = Manifest.permission.POST_NOTIFICATIONS
-        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(permission)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications.launch(permission)
+        }
+        EffectService.turnOn(this)
+    }
+
+    private fun export() {
+        val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        val text = Diagnostics.report(version, EffectService.state.value, SettingsStore.get(this).settings.value)
+        lifecycleScope.launch {
+            val name = withContext(Dispatchers.IO) { Diagnostics.export(applicationContext, text) }
+            message = if (name == null) getString(R.string.export_failed) else getString(R.string.exported, name)
+        }
     }
 }

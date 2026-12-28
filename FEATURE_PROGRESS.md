@@ -15,16 +15,19 @@ Updated 2026-12-28.
 ## Phase 2: code
 
 - [x] Gradle project and session 0 device test app
-- [ ] Probe result on Galaxy Z Fold 6
-- [ ] Probe result on Nvidia Shield TV 2019
-- [ ] System engine, service and status
-- [ ] Fold and TV interface
+- [x] Probe result on Galaxy Z Fold 6: other apps' sound changed
+- [x] Probe result on Nvidia Shield TV 2019: other apps' sound changed
+- [x] System engine, service and status. Not yet heard on a device
+- [x] Fold and TV interface. Not yet seen on a device
+- [ ] Tune the preset values by ear
 - [ ] Content analyzer and automatic presets
 - [ ] Studio engine and player
 
 ## Open risks
 
-- Session 0 effects are deprecated and unconfirmed on both target devices.
+- Session 0 effects are deprecated, so a system update could remove them.
+- The system limiter follows RMS, so loud peaks can still clip at 200% volume.
+- The hum notch switch in SPEC.md is not built.
 - Shield passthrough audio may skip Audily entirely.
 - The cloud environment has no Android SDK by default. Each new session must install it, or a setup script should.
 - Debug builds are signed with a key made per machine, so a build from another session needs the old app uninstalled first.

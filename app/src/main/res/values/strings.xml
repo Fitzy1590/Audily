@@ -1,30 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Audily</string>
-    <string name="sound_off">Off</string>
-    <string name="sound_off_detail">Normal sound</string>
-    <string name="sound_muffled">Muffled</string>
-    <string name="sound_muffled_detail">Should sound like it is behind a wall</string>
-    <string name="sound_speech">Speech lift</string>
-    <string name="sound_speech_detail">+6.5 dB from 1 to 4 kHz</string>
+    <string name="turn_on">Turn on</string>
+    <string name="turn_off">Turn off</string>
+
     <string name="status_off">Off</string>
-    <string name="status_attached">Effect attached. Your ears decide if it works.</string>
+    <string name="status_on">On, waiting for sound</string>
+    <string name="status_on_unchecked">On, sound not checked</string>
+    <string name="status_processing">Processing</string>
+    <string name="status_unprocessed">Music is unprocessed</string>
     <string name="status_problem">Not processing: %1$s</string>
     <string name="problem_create">this device refused the effect (%1$s)</string>
-    <string name="problem_enable">this device would not turn the effect on (code %1$d)</string>
-    <string name="problem_control">another app took control of the effect</string>
-    <string name="problem_disabled">the system turned the effect off</string>
-    <string name="curve_caption">Shape of this setting, not a measurement</string>
-    <string name="curve_description">Gain curve for %1$s</string>
-    <string name="steps">Choose Muffled, then play something in another app. If it sounds muffled, Audily can process that app. Then compare Off and Speech lift.</string>
-    <string name="level_ask">Check sound level</string>
-    <string name="level_ask_detail">Android asks for microphone access. Audily doesn\'t record or listen to the microphone.</string>
-    <string name="level_title">Loudest sound in the last minute</string>
-    <string name="level_none">None seen</string>
-    <string name="level_unavailable">Not available on this device</string>
-    <string name="level_value">%1$.0f dB</string>
-    <string name="device">%1$s %2$s, Android %3$s</string>
+    <string name="problem_enable">this device would not turn the effect on (code %1$s)</string>
+    <string name="problem_update">this device refused a change (%1$s)</string>
+    <string name="problem_control">another sound app is in control. Turn it off to use Audily</string>
+    <string name="problem_disabled">Android turned the effect off</string>
+    <string name="problem_skipped">this sound skips Audily. The app may be sending it straight to your TV or receiver</string>
+
+    <string name="presets">Preset</string>
+    <string name="preset_tv">TV / News</string>
+    <string name="preset_movies">Movies</string>
+    <string name="preset_music">Music</string>
+    <string name="preset_sports">Sports</string>
+    <string name="preset_gaming">Gaming</string>
+    <string name="preset_night">Night</string>
+
+    <string name="curve_caption">Tone only. Compression and volume aren\'t drawn.</string>
+    <string name="curve_movies">Wider stereo can\'t be added to other apps\' sound.</string>
+    <string name="curve_sports">Commentary can\'t be separated in other apps\' sound.</string>
+    <string name="curve_music">Tuning and volume are off for Music.</string>
+    <string name="curve_description">Tone curve. Speech %1$s</string>
+
+    <string name="speech_lift">Speech lift</string>
+    <string name="warmth">Warmth</string>
+    <string name="de_esser">Soften harsh S sounds</string>
+    <string name="de_esser_off">Off</string>
+    <string name="de_esser_light">Light</string>
+    <string name="de_esser_on">Full</string>
+    <string name="volume">Volume</string>
+    <string name="db">%1$+.1f dB</string>
+    <string name="db_zero">0 dB</string>
+    <string name="percent">%1$d%%</string>
+
+    <string name="check_sound">Check sound reaches Audily</string>
+    <string name="check_sound_detail">Android asks for microphone access. Audily never listens to the microphone.</string>
+    <string name="log_start">Start diagnostic log</string>
+    <string name="log_stop">Stop diagnostic log</string>
+    <string name="export">Export diagnostics</string>
+    <string name="exported">Saved to Downloads as %1$s</string>
+    <string name="export_failed">Android didn\'t allow the file to be saved</string>
+
     <string name="channel_name">Audio effect</string>
     <string name="notification_title">%1$s is on</string>
-    <string name="notification_stop">Turn off</string>
 </resources>

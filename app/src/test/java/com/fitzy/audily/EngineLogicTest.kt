@@ -1,0 +1,86 @@
+package com.fitzy.audily
+
+import com.fitzy.audily.audio.dsp.DeEsser
+import com.fitzy.audily.audio.dsp.Preset
+import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.eqBands
+import com.fitzy.audily.audio.dsp.plan
+import com.fitzy.audily.audio.dsp.volumeDb
+import com.fitzy.audily.audio.engine.Diagnostics
+import com.fitzy.audily.audio.engine.EngineState
+import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.SoundCheck
+import com.fitzy.audily.ui.gainAt
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class EngineLogicTest {
+
+    @Test
+    fun `speech lift reaches its setting and never touches bass or sibilance`() {
+        for (preset in Preset.entries.filter { it != Preset.MUSIC }) {
+            val bands = Settings(preset, speechLiftDb = 12f, warmthDb = 0f).eqBands()
+            assertEquals(12f, gainAt(bands, preset.peakHz), 0.1f)
+            for (band in bands.filter { it.upperHz <= 120f }) assertEquals(preset.shelfDb, band.gainDb)
+            for (band in bands.filter { it.upperHz >= 8_000f }) assertEquals(0f, band.gainDb)
+        }
+    }
+
+    @Test
+    fun `only Night lowers bass`() {
+        for (preset in Preset.entries) {
+            val lowest = Settings(preset).eqBands().filter { it.upperHz <= 250f }.minOf { it.gainDb }
+            assertEquals(preset == Preset.NIGHT, lowest < 0f)
+        }
+    }
+
+    @Test
+    fun `volume runs from silence to plus 6 dB`() {
+        assertEquals(0f, volumeDb(100), 0f)
+        assertEquals(6.02f, volumeDb(200), 0.01f)
+        assertTrue(volumeDb(0) <= -90f)
+    }
+
+    @Test
+    fun `de-esser only compresses 5 to 8 kHz harder and never boosts it`() {
+        for (preset in Preset.entries) {
+            val bands = Settings(preset, deEsser = DeEsser.ON).plan().compressor
+            val others = bands.filter { it.upperHz != 8_000f }
+            val sibilance = bands.single { it.upperHz == 8_000f }
+            assertEquals(1, others.map { it.ratio to it.thresholdDb }.distinct().size)
+            assertTrue(sibilance.ratio >= others[0].ratio && sibilance.thresholdDb <= others[0].thresholdDb)
+            assertEquals(others[0].makeupDb, sibilance.makeupDb)
+        }
+    }
+
+    @Test
+    fun `choosing a preset resets tuning and keeps volume`() {
+        val changed = Settings(Preset.TV_NEWS, speechLiftDb = 11f, volumePercent = 150).with(Preset.NIGHT)
+        assertEquals(Settings(Preset.NIGHT, volumePercent = 150), changed)
+        assertEquals(6f, changed.speechLiftDb)
+    }
+
+    @Test
+    fun `sound that stays silent in the mix for ten seconds is reported as skipped`() {
+        val check = SoundCheck()
+        assertEquals(Hearing.QUIET, check.add(0, -96f, playing = false))
+        assertEquals(Hearing.SOUND, check.add(1_000, -20f, playing = true))
+        assertEquals(Hearing.SOUND, check.add(2_000, -96f, playing = true))
+        assertEquals(Hearing.QUIET, check.add(11_999, -96f, playing = true))
+        assertEquals(Hearing.SKIPPED, check.add(12_000, -96f, playing = true))
+        assertEquals(Hearing.QUIET, check.add(13_000, -96f, playing = false))
+        assertEquals(Hearing.SOUND, check.add(14_000, -30f, playing = true))
+    }
+
+    @Test
+    fun `diagnostics record nothing until turned on`() {
+        Diagnostics.record("before")
+        assertFalse("before" in Diagnostics.report("1", EngineState(), Settings()))
+        Diagnostics.on = true
+        Diagnostics.record("after")
+        assertTrue("after" in Diagnostics.report("1", EngineState(), Settings()))
+        Diagnostics.on = false
+    }
+}
