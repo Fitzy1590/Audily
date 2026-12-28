@@ -33,16 +33,19 @@ fun Settings.eqBands(): List<Band> {
     return eqEdges.map { upper ->
         val centre = sqrt(lower * upper)
         lower = upper
+        // Warmth is a broad rise over the fundamentals and first harmonics of voices.
         val bass = when {
-            upper <= 120f -> preset.shelfDb
+            upper <= 120f -> preset.shelfDb + warmthDb * 0.5f
             upper <= 250f -> preset.shelfDb + warmthDb
-            upper <= 400f -> preset.shelfDb / 2
+            upper <= 400f -> preset.shelfDb * 0.5f + warmthDb * 0.7f
+            upper <= 630f -> warmthDb * 0.3f
             else -> 0f
         }
+        val air = if (upper > 8_000f) preset.airDb else 0f
         // Half the lift at each edge of the speech band. Nothing above 5 kHz, where sibilance starts.
         val rise = ramp(centre, preset.liftFromHz / 2, preset.liftFromHz * 1.4f)
         val fall = if (centre < 5_000f) 1 - ramp(centre, 3_150f, 6_400f) else 0f
-        Band(upper, bass + speechLiftDb * rise * fall)
+        Band(upper, bass + speechLiftDb * rise * fall + air)
     }
 }
 
@@ -56,11 +59,16 @@ private fun Settings.compressorBands(): List<CompressorBand> {
     val base = preset.compression
     val sibilance = when (deEsser) {
         DeEsser.OFF -> base.ratio to base.thresholdDb
-        DeEsser.LIGHT -> maxOf(3f, base.ratio) to minOf(-34f, base.thresholdDb)
-        DeEsser.ON -> maxOf(5f, base.ratio) to minOf(-40f, base.thresholdDb)
+        DeEsser.LIGHT -> maxOf(3f, base.ratio) to minOf(-26f, base.thresholdDb)
+        DeEsser.ON -> maxOf(5f, base.ratio) to minOf(-34f, base.thresholdDb)
     }
     return listOf(250f, 5_000f, 8_000f, 20_000f).map { upper ->
-        val (ratio, threshold) = if (upper == 8_000f) sibilance else base.ratio to base.thresholdDb
+        val (ratio, threshold) = when (upper) {
+            // Bass carries the most level, so full compression there would thin the sound.
+            250f -> 1 + (base.ratio - 1) / 2 to base.thresholdDb
+            8_000f -> sibilance
+            else -> base.ratio to base.thresholdDb
+        }
         CompressorBand(upper, ratio, threshold, base.makeupDb)
     }
 }

@@ -1,30 +1,37 @@
 package com.fitzy.audily.audio.dsp
 
-/** Compressor strength. Thresholds are RMS levels per band. Starting values, to be tuned by ear. */
+/**
+ * Compressor strength. Thresholds are RMS levels per band. Except for NIGHT's HEAVY, make-up gives
+ * back what is taken from loud sound (-14 dB), so turning Audily on never makes it quieter.
+ */
 enum class Compression(val ratio: Float, val thresholdDb: Float, val makeupDb: Float) {
     OFF(1f, 0f, 0f),
-    LIGHT(1.5f, -24f, 1f),
-    MEDIUM(2.5f, -28f, 3f),
-    HEAVY(4f, -34f, 6f),
+    LIGHT(1.5f, -24f, 3.5f),
+    MEDIUM(2f, -26f, 6f),
+    HEAVY(3f, -30f, 9f),
 }
 
 enum class DeEsser { OFF, LIGHT, ON }
 
-/** The preset table in SPEC.md. [shelfDb] covers all bass; [warmthDb] covers 120 to 250 Hz. */
+/**
+ * The preset table in SPEC.md. Speech lift is always balanced by [warmthDb], which carries the body
+ * of a voice, because lift alone sounds thin. [shelfDb] moves all bass and [airDb] the top end.
+ */
 enum class Preset(
     val speechLiftDb: Float,
     val warmthDb: Float,
     val shelfDb: Float,
+    val airDb: Float,
     val deEsser: DeEsser,
     val compression: Compression,
     val liftFromHz: Float = 1_000f,
 ) {
-    TV_NEWS(6.5f, 1.5f, 0f, DeEsser.ON, Compression.LIGHT),
-    MOVIES(3f, 0f, 3f, DeEsser.LIGHT, Compression.MEDIUM),
-    MUSIC(0f, 0f, 0f, DeEsser.OFF, Compression.OFF),
-    SPORTS(5f, 0f, 0f, DeEsser.ON, Compression.MEDIUM),
-    GAMING(4f, 0f, 0f, DeEsser.OFF, Compression.LIGHT, liftFromHz = 2_000f),
-    NIGHT(6f, 0f, -3f, DeEsser.ON, Compression.HEAVY),
+    TV_NEWS(4f, 3f, 1.5f, 1.5f, DeEsser.LIGHT, Compression.LIGHT),
+    MOVIES(3f, 2f, 3f, 1.5f, DeEsser.LIGHT, Compression.MEDIUM),
+    MUSIC(0f, 0f, 0f, 0f, DeEsser.OFF, Compression.OFF),
+    SPORTS(4f, 2.5f, 1f, 1f, DeEsser.LIGHT, Compression.MEDIUM),
+    GAMING(3f, 1.5f, 2f, 2f, DeEsser.OFF, Compression.LIGHT, liftFromHz = 2_000f),
+    NIGHT(4.5f, 2f, -3f, 0f, DeEsser.LIGHT, Compression.HEAVY),
     ;
 
     /** Where speech lift is strongest. */

@@ -1,5 +1,6 @@
 package com.fitzy.audily
 
+import com.fitzy.audily.audio.dsp.CompressorBand
 import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
@@ -24,7 +25,7 @@ class EngineLogicTest {
             val bands = Settings(preset, speechLiftDb = 12f, warmthDb = 0f).eqBands()
             assertEquals(12f, gainAt(bands, preset.peakHz), 0.1f)
             for (band in bands.filter { it.upperHz <= 120f }) assertEquals(preset.shelfDb, band.gainDb)
-            for (band in bands.filter { it.upperHz >= 8_000f }) assertEquals(0f, band.gainDb)
+            assertEquals(0f, bands.single { it.upperHz == 8_000f }.gainDb)
         }
     }
 
@@ -33,6 +34,24 @@ class EngineLogicTest {
         for (preset in Preset.entries) {
             val lowest = Settings(preset).eqBands().filter { it.upperHz <= 250f }.minOf { it.gainDb }
             assertEquals(preset == Preset.NIGHT, lowest < 0f)
+        }
+    }
+
+    /** Gain on a steady band at [levelDb], using the formula in Android's DPFrequency.cpp. */
+    private fun CompressorBand.gainAt(levelDb: Float) =
+        makeupDb - maxOf(0f, levelDb - thresholdDb) * (1 - 1 / ratio)
+
+    @Test
+    fun `voices get fuller and never thinner or quieter`() {
+        for (preset in Preset.entries.filter { it != Preset.MUSIC && it != Preset.NIGHT }) {
+            for (level in listOf(-14f, -24f)) {
+                val plan = Settings(preset).plan()
+                val body = plan.eq.single { it.upperHz == 250f }.gainDb + plan.compressor[0].gainAt(level)
+                val presence = gainAt(plan.eq, preset.peakHz) + plan.compressor[1].gainAt(level)
+                assertTrue("$preset body $body", body > 2f)
+                assertTrue("$preset presence $presence", presence > 2f)
+                assertTrue("$preset at $level: body $body, presence $presence", body >= presence - 1f)
+            }
         }
     }
 
@@ -47,7 +66,8 @@ class EngineLogicTest {
     fun `de-esser only compresses 5 to 8 kHz harder and never boosts it`() {
         for (preset in Preset.entries) {
             val bands = Settings(preset, deEsser = DeEsser.ON).plan().compressor
-            val others = bands.filter { it.upperHz != 8_000f }
+            // Bass is compressed less on purpose.
+            val others = bands.filter { it.upperHz != 8_000f && it.upperHz != 250f }
             val sibilance = bands.single { it.upperHz == 8_000f }
             assertEquals(1, others.map { it.ratio to it.thresholdDb }.distinct().size)
             assertTrue(sibilance.ratio >= others[0].ratio && sibilance.thresholdDb <= others[0].thresholdDb)
@@ -59,7 +79,7 @@ class EngineLogicTest {
     fun `choosing a preset resets tuning and keeps volume`() {
         val changed = Settings(Preset.TV_NEWS, speechLiftDb = 11f, volumePercent = 150).with(Preset.NIGHT)
         assertEquals(Settings(Preset.NIGHT, volumePercent = 150), changed)
-        assertEquals(6f, changed.speechLiftDb)
+        assertEquals(Preset.NIGHT.speechLiftDb, changed.speechLiftDb)
     }
 
     @Test

@@ -47,7 +47,7 @@ Evidence:
 2. **Linear-phase FIR and lookahead versus 10 ms.** They fit if the FIR is 255 taps: 2.65 ms FIR + 1.0 ms de-esser + 1.0 ms limiter + 4.0 ms block = 8.65 ms at 48 kHz. That is delay added by Audily, not total delay. Android's low-latency feature flag itself only promises 45 ms or less for output. [ESTABLISHED, calculated] [Source: [Audio latency](https://developer.android.com/ndk/guides/audio/audio-latency)]
 3. **"Zero delay".** Not possible with any lookahead. The spec uses "under 10 ms added". Audily's own player also delays video to match reported audio time.
 4. **Bit-perfect Music preset versus 48 kHz resampling and 200% volume.** Each of those changes the samples. Music bypasses Audily's processing and is labelled "Unprocessed".
-5. **+12 dB speech lift plus 200% volume.** Together they can add 18 dB. The limiter is always on, and the default lift is +6.5 dB.
+5. **+12 dB speech lift plus 200% volume.** Together they can add 18 dB. The limiter is always on, and the default lift is at most +4.5 dB.
 6. **Compose TV 1.0.0.** `tv-material` 1.1.0 is the current stable release, so the spec uses it. [ESTABLISHED] [Source: [Compose for TV releases](https://developer.android.com/jetpack/androidx/releases/tv)]
 7. **44 dp touch targets.** Kept as the floor; 48 dp is the design size.
 
@@ -91,7 +91,7 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 
 - **FR-001**: The system engine MUST attach to session 0 and report one of: processing, not processing with a reason, or unsupported.
 - **FR-002**: The studio engine MUST run in the order rumble filter, warmth shelf, de-esser, speech FIR, compressor, volume, limiter.
-- **FR-003**: Speech lift MUST be adjustable from 0 to +12 dB around 2.5 kHz, default +6.5 dB.
+- **FR-003**: Speech lift MUST be adjustable from 0 to +12 dB around 2.5 kHz, with the default set by the preset.
 - **FR-004**: With speech lift at +12 dB, the FIR MUST change 20-250 Hz by no more than 0.1 dB.
 - **FR-005**: The analyzer MUST wait 3.5 s of uninterrupted lead before switching presets.
 - **FR-006**: Volume MUST run from 0% to 200% (+6.02 dB) with the limiter always on.
@@ -102,14 +102,16 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 
 ### Presets
 
-| Preset | Speech lift | Bass | De-esser | Compression | Studio engine only |
-| --- | --- | --- | --- | --- | --- |
-| TV / News | +6.5 dB | Warmth +1.5 dB | On | Light | |
-| Movies | +3 dB | Shelf +3 dB | Light | Medium | Wider stereo |
-| Music | Off | Off | Off | Off | |
-| Sports | +5 dB | Flat | On | Medium | Mid-channel lift |
-| Gaming | +4 dB, 2-5 kHz | Flat | Off | Light | |
-| Night | +6 dB | Shelf -3 dB | On | Heavy | |
+| Preset | Speech lift | Warmth | Bass shelf | Air above 8 kHz | De-esser | Compression | Studio engine only |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| TV / News | +4 dB | +3 dB | +1.5 dB | +1.5 dB | Light | Light | |
+| Movies | +3 dB | +2 dB | +3 dB | +1.5 dB | Light | Medium | Wider stereo |
+| Music | Off | Off | Off | Off | Off | Off | |
+| Sports | +4 dB | +2.5 dB | +1 dB | +1 dB | Light | Medium | Mid-channel lift |
+| Gaming | +3 dB, 2-5 kHz | +1.5 dB | +2 dB | +2 dB | Off | Light | |
+| Night | +4.5 dB | +2 dB | -3 dB | 0 dB | Light | Heavy | |
+
+Retuned for version 0.3 after Luke said on 2026-12-28 that speech lift was barely better than off and that voices must not be thinned out; the goal is full and rich. Every speech lift is now balanced by warmth, and compressor make-up keeps processed sound at least as loud as the original.
 
 These are starting values to tune by ear. Night lowers bass on purpose, so it is the one exception to the bass rule.
 
