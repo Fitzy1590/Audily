@@ -21,7 +21,7 @@ import kotlin.math.sqrt
 
 private const val MIN_HZ = 20f
 private const val MAX_HZ = 20_000f
-private const val TOP_DB = 14f
+private const val TOP_DB = 18f
 private const val BOTTOM_DB = -5f
 private const val STEPS = 160
 private val labels = listOf(60f to "60 Hz", 250f to "250", 2_500f to "2.5 kHz", 12_000f to "12")
@@ -86,8 +86,8 @@ fun GainCurve(bands: () -> List<Band>, peakHz: () -> Float, peakLabel: () -> Str
             drawCircle(Contour.surface, 7.dp.toPx(), point)
             drawCircle(color, 7.dp.toPx(), point, style = Stroke(3.dp.toPx()))
             val text = measurer.measure(label, Type.metric)
-            // Beside the lifted band, never on top of the curve.
-            val place = Offset(x(600f) - text.size.width, point.y - text.size.height / 2)
+            // Above the marker, where the curve cannot reach.
+            val place = Offset(point.x - text.size.width / 2, point.y - text.size.height - 12.dp.toPx())
             drawRect(Contour.surface, place, Size(text.size.width.toFloat(), text.size.height.toFloat()))
             drawText(text, topLeft = place)
         }

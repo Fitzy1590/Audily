@@ -40,7 +40,11 @@ class MainActivity : ComponentActivity() {
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val askLevel = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted && EffectService.state.value.on) EffectService.turnOn(this)
+        if (granted && autoAfterPermission) setAuto(true)
+        if (!granted && autoAfterPermission) message = getString(R.string.auto_refused)
+        autoAfterPermission = false
     }
+    private var autoAfterPermission = false
     private var message by mutableStateOf<String?>(null)
     private var logging by mutableStateOf(Diagnostics.on)
 
@@ -58,6 +62,7 @@ class MainActivity : ComponentActivity() {
                 onPower = ::setPower,
                 onSettings = store::set,
                 onCheckSound = { askLevel.launch(Manifest.permission.RECORD_AUDIO) },
+                onAuto = ::setAuto,
                 onLogging = {
                     Diagnostics.on = it
                     logging = it
@@ -92,6 +97,16 @@ class MainActivity : ComponentActivity() {
             askNotifications.launch(permission)
         }
         EffectService.turnOn(this)
+    }
+
+    private fun setAuto(on: Boolean) {
+        val permission = Manifest.permission.RECORD_AUDIO
+        if (on && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            autoAfterPermission = true
+            return askLevel.launch(permission)
+        }
+        val store = SettingsStore.get(this)
+        store.set(store.settings.value.copy(auto = on))
     }
 
     private fun export() {

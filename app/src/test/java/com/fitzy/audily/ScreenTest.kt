@@ -72,7 +72,8 @@ class ScreenTest {
     @Composable
     private fun model() = ScreenModel(
         engine.value, settings.value, false, null,
-        { engine.value = EngineState(it) }, { settings.value = it }, {}, {}, {},
+        { engine.value = EngineState(it) }, { settings.value = it },
+        {}, { settings.value = settings.value.copy(auto = it) }, {}, {},
     )
 
     private fun phone(tabletop: Boolean = false) =
@@ -116,6 +117,22 @@ class ScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w369dp-h1400dp-420dpi")
+    fun `changing the tone or the preset turns Auto off, and volume does not`() {
+        phone()
+        fun auto() = compose.onNodeWithText("Auto").performClick().assertIsSelected()
+        auto()
+        save("cover-auto")
+        compose.onNodeWithContentDescription("Volume").performTouchInput { swipeRight(startX = centerX) }
+        assertTrue(settings.value.auto)
+        compose.onNodeWithContentDescription("Warmth").performTouchInput { swipeRight(startX = centerX) }
+        assertTrue(!settings.value.auto)
+        auto()
+        compose.onNodeWithText("Movies").performClick()
+        assertTrue(!settings.value.auto)
+    }
+
+    @Test
     @Config(qualifiers = "w707dp-h823dp-420dpi")
     fun `unfolded puts curve and controls side by side`() {
         phone()
@@ -140,7 +157,7 @@ class ScreenTest {
         press(Key.DirectionCenter)
         assertTrue(engine.value.on)
         press(Key.DirectionRight)
-        repeat(2) { press(Key.DirectionDown) }
+        repeat(3) { press(Key.DirectionDown) }
         press(Key.DirectionCenter)
         assertTrue(settings.value.preset in listOf(Preset.GAMING, Preset.NIGHT))
         save("tv-preset")
@@ -158,9 +175,13 @@ class ScreenTest {
         }
         save("tv-end")
         // Left always adjusts a slider, so the way back to the left column is through the presets.
-        repeat(4) { press(Key.DirectionUp) }
+        repeat(7) { press(Key.DirectionUp) }
+        compose.onNodeWithText("Auto").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertTrue(settings.value.auto)
+        save("tv-auto")
         press(Key.DirectionLeft)
-        press(Key.DirectionLeft)
+        compose.onNodeWithText("Turn off").assertIsFocused()
         repeat(3) { press(Key.DirectionDown) }
         compose.onNodeWithText("Export diagnostics").assertIsFocused()
         save("tv-extras")

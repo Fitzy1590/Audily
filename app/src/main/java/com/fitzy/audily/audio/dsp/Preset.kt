@@ -45,9 +45,11 @@ data class Settings(
     val warmthDb: Float = preset.warmthDb,
     val deEsser: DeEsser = preset.deEsser,
     val volumePercent: Int = 100,
+    /** Audily picks the preset. Any choice the user makes about tone turns this off. */
+    val auto: Boolean = false,
 ) {
     /** Music leaves the sound alone, volume included. */
     val unprocessed get() = preset == Preset.MUSIC
 
-    fun with(preset: Preset) = Settings(preset, volumePercent = volumePercent)
+    fun with(preset: Preset, auto: Boolean = false) = Settings(preset, volumePercent = volumePercent, auto = auto)
 }

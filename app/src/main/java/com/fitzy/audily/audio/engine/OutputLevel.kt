@@ -1,6 +1,8 @@
 package com.fitzy.audily.audio.engine
 
 import android.media.audiofx.Visualizer
+import com.fitzy.audily.audio.analyzer.Frame
+import com.fitzy.audily.audio.analyzer.frameOf
 
 /** What the output mix shows about the sound that is playing. */
 enum class Hearing { NOT_ALLOWED, UNAVAILABLE, QUIET, SOUND, SKIPPED }
@@ -32,13 +34,21 @@ class SoundCheck {
     }
 }
 
-/** Peak level of the global output mix. Needs RECORD_AUDIO; nothing is recorded or kept. */
+/** Level and short captures of the global output mix, before Audily changes it. Needs RECORD_AUDIO; nothing is recorded or kept. */
 class OutputLevel private constructor(private val visualizer: Visualizer) {
 
     fun peakDb(): Float? {
         val reading = Visualizer.MeasurementPeakRms()
         if (visualizer.getMeasurementPeakRms(reading) != Visualizer.SUCCESS) return null
         return reading.mPeak / 100f
+    }
+
+    fun frame(): Frame? {
+        val waveform = ByteArray(visualizer.captureSize)
+        val fft = ByteArray(visualizer.captureSize)
+        if (visualizer.getWaveForm(waveform) != Visualizer.SUCCESS) return null
+        if (visualizer.getFft(fft) != Visualizer.SUCCESS) return null
+        return frameOf(waveform, fft, visualizer.samplingRate / 1_000f)
     }
 
     fun release() = visualizer.release()
@@ -49,6 +59,9 @@ class OutputLevel private constructor(private val visualizer: Visualizer) {
             return try {
                 visualizer = Visualizer(0)
                 visualizer.measurementMode = Visualizer.MEASUREMENT_MODE_PEAK_RMS
+                visualizer.captureSize = Visualizer.getCaptureSizeRange()[1]
+                // Normalised captures would hide the level changes that mark speech.
+                visualizer.scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
                 check(visualizer.setEnabled(true) == Visualizer.SUCCESS)
                 OutputLevel(visualizer)
             } catch (_: RuntimeException) {

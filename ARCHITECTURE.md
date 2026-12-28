@@ -1,6 +1,6 @@
 # Audily architecture
 
-Describes Option A as revised in `SPEC.md`: two engines behind one interface. Steps 1 to 3 of the build order exist.
+Describes Option A as revised in `SPEC.md`: two engines behind one interface. Steps 1 to 4 of the build order exist.
 
 ## Audio paths
 
@@ -64,7 +64,7 @@ The device's own output delay is extra. The system engine's delay is not documen
 ## Threads
 
 - Audio thread: chain only. No allocation, locks or logging.
-- Analyzer: one background thread. Emits band levels and a preset candidate.
+- Analyzer: runs on the service's main looper, ten short captures a second while sound plays and Auto is on, otherwise once a second. It is a few hundred operations per capture, so it needs no thread of its own.
 - Interface: collects state. Curve values are read in the draw phase.
 
 ## Build order after the vote

@@ -25,6 +25,7 @@ class SettingsStore private constructor(context: Context) {
             putFloat("warmth", value.warmthDb)
             putString("deEsser", value.deEsser.name)
             putInt("volume", value.volumePercent)
+            putBoolean("auto", value.auto)
         }
     }
 
@@ -36,6 +37,7 @@ class SettingsStore private constructor(context: Context) {
             prefs.getFloat("warmth", preset.warmthDb),
             DeEsser.entries.find { it.name == prefs.getString("deEsser", null) } ?: preset.deEsser,
             prefs.getInt("volume", 100),
+            prefs.getBoolean("auto", false),
         )
     }
 

@@ -65,7 +65,7 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 ### Story 2: Presets that follow the content (P2)
 
 - **Independent test**: feed recorded band energies to the analyzer with a fake clock.
-1. **Given** TV / News is active, **when** Music leads for 3.5 s without a break, **then** Music is applied.
+1. **Given** TV / News is active, **when** the app is not playing a film and Music leads for 3.5 s without a break, **then** Music is applied.
 2. **Given** Music has led for 3.4 s, **when** speech returns, **then** the preset does not change.
 3. **Given** Luke chose a preset, **when** the content changes, **then** the choice stays until auto is turned back on.
 
@@ -112,6 +112,8 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 | Night | +4.5 dB | +2 dB | -3 dB | 0 dB | Light | Heavy | |
 
 Retuned for version 0.3 after Luke said on 2026-12-28 that speech lift was barely better than off and that voices must not be thinned out; the goal is full and rich. Every speech lift is now balanced by warmth, and compressor make-up keeps processed sound at least as loud as the original.
+
+Auto chooses between TV / News, Movies, Music and Gaming only. It uses how much the level moves between captures, the share of bass, and whether the app declares a film, speech or a game. It never chooses Sports, which sound alone cannot tell from other speech, or Night. Android hides which app is playing, so presets cannot be pinned per app.
 
 These are starting values to tune by ear. Night lowers bass on purpose, so it is the one exception to the bass rule.
 

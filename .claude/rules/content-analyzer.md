@@ -6,8 +6,9 @@ paths:
 # Content analyzer rules
 
 - Input is `Visualizer` on session 0 for other apps (8-bit mono, needs `RECORD_AUDIO`), or the float PCM tap for Audily's own player. Read the capture size, rate and sampling rate at runtime.
-- Bands: 20-120, 120-250, 250-1000, 1000-4000, 4000-16000 Hz.
-- Spectrum alone cannot separate Sports, Gaming and Movies reliably. Combine it with the playback usage and content type that Android reports, and let the user pin a preset per app.
+- `Visualizer` sits before `DynamicsProcessing` in the effect chain on AOSP, so it hears the original sound. Its peak and RMS readings cover about half a second, too slow to spot syllables. Use captures scaled as played.
+- Speech and music are separated by how much the level moves between captures, plus the share below 120 Hz. Add the usage and content type that Android reports. Android hides which app is playing, so there is no pinning per app.
+- Never pick Sports. While an app declares a film, never pick Music, because that turns processing off.
 - A new preset must win continuously for 3.5 s before it is applied. Restart the timer whenever the leading preset changes.
 - Silence holds the current preset. A manual choice always wins until the user turns auto back on.
 - Night Mode comes from the user or a schedule, never from the spectrum.

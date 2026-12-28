@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -20,6 +21,8 @@ import android.os.Looper
 import android.os.SystemClock
 import com.fitzy.audily.MainActivity
 import com.fitzy.audily.R
+import com.fitzy.audily.audio.analyzer.ContentAudioAnalyzer
+import com.fitzy.audily.audio.analyzer.ContentHint
 import com.fitzy.audily.audio.dsp.DynamicsProcessor
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
@@ -64,7 +67,27 @@ class EffectService : Service() {
             // Android gives no event when its audio service restarts. Losing control is the only sign.
             if (state.value.problem == null && !processor.hasControl) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
             checkSound()
+            hint = contentHint()
             handler.postDelayed(this, POLL_MS)
+        }
+    }
+
+    private val analyzer = ContentAudioAnalyzer()
+    private var hint = ContentHint.NONE
+    private val analyze = object : Runnable {
+        override fun run() {
+            val settings = store.settings.value
+            val listening = settings.auto && audio.isMusicActive
+            val frame = if (listening) output?.frame() else null
+            if (frame == null) {
+                analyzer.reset()
+            } else {
+                analyzer.add(SystemClock.elapsedRealtime(), frame, hint, settings.preset)?.let {
+                    Diagnostics.record("auto $it")
+                    store.set(settings.with(it, auto = true))
+                }
+            }
+            handler.postDelayed(this, if (listening) ContentAudioAnalyzer.FRAME_MS else POLL_MS)
         }
     }
 
@@ -106,6 +129,7 @@ class EffectService : Service() {
             }
             audio.registerAudioDeviceCallback(outputs, handler)
             handler.post(poll)
+            handler.post(analyze)
         }
         openLevel()
         return START_STICKY
@@ -151,6 +175,17 @@ class EffectService : Service() {
         val hearing = soundCheck.add(SystemClock.elapsedRealtime(), peak, audio.isMusicActive && !muted)
         if (hearing != state.value.hearing) Diagnostics.record("hearing $hearing")
         mutableState.update { it.copy(hearing = hearing) }
+    }
+
+    private fun contentHint(): ContentHint {
+        val playing = audio.activePlaybackConfigurations.map { it.audioAttributes }
+        return when {
+            playing.any { it.usage == AudioAttributes.USAGE_GAME } -> ContentHint.GAME
+            playing.any { it.contentType == AudioAttributes.CONTENT_TYPE_MOVIE } -> ContentHint.MOVIE
+            playing.any { it.usage == AudioAttributes.USAGE_MEDIA && it.contentType == AudioAttributes.CONTENT_TYPE_SPEECH } ->
+                ContentHint.SPEECH
+            else -> ContentHint.NONE
+        }
     }
 
     private fun showNotification(preset: Preset) {

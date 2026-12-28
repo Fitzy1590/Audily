@@ -20,11 +20,12 @@ Updated 2026-12-28.
 - [x] System engine, service and status. Not yet heard on a device
 - [x] Fold and TV interface. Not yet seen on a device
 - [ ] Tune the preset values by ear
-- [ ] Content analyzer and automatic presets
+- [x] Content analyzer and automatic presets. Not yet tried on a device
 - [ ] Studio engine and player
 
 ## Open risks
 
+- The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
 - The system limiter follows RMS, so loud peaks can still clip at 200% volume.
 - The hum notch switch in SPEC.md is not built.

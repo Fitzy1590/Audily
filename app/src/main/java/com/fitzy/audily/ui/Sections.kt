@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,7 @@ data class ScreenModel(
     val onPower: (Boolean) -> Unit,
     val onSettings: (Settings) -> Unit,
     val onCheckSound: () -> Unit,
+    val onAuto: (Boolean) -> Unit,
     val onLogging: (Boolean) -> Unit,
     val onExport: () -> Unit,
 )
@@ -125,14 +127,18 @@ fun CurveCard(model: ScreenModel, curveHeight: Dp) {
 }
 
 @Composable
-fun Presets(model: ScreenModel, pill: Pill, first: Modifier = Modifier) {
+fun Presets(model: ScreenModel, pill: Pill, autoModifier: Modifier = Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BasicText(stringResource(R.string.presets), style = Type.label)
+        val auto = model.settings.auto
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            BasicText(stringResource(R.string.presets), style = Type.label)
+            pill(stringResource(R.string.auto), auto, autoModifier) { model.onAuto(!auto) }
+        }
+        if (auto) BasicText(stringResource(R.string.auto_detail), style = Type.body)
         for (pair in Preset.entries.chunked(2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (preset in pair) {
-                    val modifier = if (preset == model.settings.preset) first else Modifier
-                    pill(stringResource(preset.label), preset == model.settings.preset, modifier.weight(1f)) {
+                    pill(stringResource(preset.label), preset == model.settings.preset, Modifier.weight(1f)) {
                         model.onSettings(model.settings.with(preset))
                     }
                 }
@@ -155,15 +161,15 @@ fun Tuning(model: ScreenModel) {
         TuneSlider(
             stringResource(R.string.speech_lift), decibels(settings.speechLiftDb),
             settings.speechLiftDb, 0f..12f, 0.5f, enabled,
-        ) { model.onSettings(settings.copy(speechLiftDb = it)) }
+        ) { model.onSettings(settings.copy(speechLiftDb = it, auto = false)) }
         TuneSlider(
             stringResource(R.string.warmth), decibels(settings.warmthDb),
             settings.warmthDb, 0f..6f, 0.5f, enabled,
-        ) { model.onSettings(settings.copy(warmthDb = it)) }
+        ) { model.onSettings(settings.copy(warmthDb = it, auto = false)) }
         TuneSlider(
             stringResource(R.string.de_esser), stringResource(deEsserLabels[settings.deEsser.ordinal]),
             settings.deEsser.ordinal.toFloat(), 0f..2f, 1f, enabled,
-        ) { model.onSettings(settings.copy(deEsser = DeEsser.entries[it.toInt()])) }
+        ) { model.onSettings(settings.copy(deEsser = DeEsser.entries[it.toInt()], auto = false)) }
     }
 }
 

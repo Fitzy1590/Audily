@@ -101,7 +101,7 @@ fun TuneSlider(
                 }
             }
         // The target is taller than the track so a finger can hit it.
-        Canvas(Modifier.fillMaxWidth().height(if (LocalCompact.current) 32.dp else 48.dp).then(touch)) {
+        Canvas(Modifier.fillMaxWidth().height(if (LocalCompact.current) 28.dp else 48.dp).then(touch)) {
             val inset = 16.dp.toPx()
             val middle = size.height / 2
             val fraction = (value - range.start) / (range.endInclusive - range.start)

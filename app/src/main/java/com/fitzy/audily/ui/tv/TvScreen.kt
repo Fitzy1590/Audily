@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -67,7 +68,8 @@ fun TvScreen(model: ScreenModel) {
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 27.dp),
                 Arrangement.spacedBy(16.dp),
             ) {
-                Presets(model, pill)
+                // Without this, Left goes to a slider, which keeps Left for itself.
+                Presets(model, pill, Modifier.focusProperties { left = first })
                 Tuning(model)
             }
         }
