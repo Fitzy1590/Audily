@@ -53,6 +53,7 @@ class SettingsStore private constructor(context: Context) {
             putString("deEsser", value.deEsser.name)
             putInt("volume", value.volumePercent)
             putBoolean("auto", value.auto)
+            putBoolean("match", value.matchLoudness)
         }
     }
 
@@ -65,6 +66,7 @@ class SettingsStore private constructor(context: Context) {
             DeEsser.entries.find { it.name == prefs.getString("deEsser", null) } ?: preset.deEsser,
             prefs.getInt("volume", 100),
             prefs.getBoolean("auto", false),
+            prefs.getBoolean("match", true),
         )
     }
 

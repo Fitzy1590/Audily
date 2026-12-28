@@ -23,10 +23,13 @@ Updated 2026-12-28.
 - [x] Content analyzer and automatic presets. Not yet tried on a device
 - [x] Playing app, a sound per app, and the quick panel. Not yet tried on a device
 - [x] Compression that follows the device volume. Not yet heard on a device
+- [x] Loudness matching between apps. Not yet heard on a device
+- [x] Comparison with the original at equal loudness. Not yet heard on a device
 - Dropped by Luke: studio engine and player
 
 ## Open risks
 
+- Equal loudness is estimated, usually within 1.6 dB and at most 2.5 dB out in simulation. Judge presets by tone, not by a small level difference.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
 - The system limiter follows RMS, so loud peaks can still clip at 200% volume.

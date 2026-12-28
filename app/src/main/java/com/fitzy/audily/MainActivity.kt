@@ -95,6 +95,7 @@ open class MainActivity : ComponentActivity() {
                     }
                 },
                 onAppAccess = ::askAppAccess,
+                onCompare = EffectService::compare,
                 onAddTile = if (isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else ::addTile,
             )
             if (quick) {
@@ -112,6 +113,12 @@ open class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** A comparison lowers the sound, so it must not go on unseen. */
+    override fun onStop() {
+        super.onStop()
+        EffectService.compare(null)
     }
 
     private fun tabletop() = WindowInfoTracker.getOrCreate(this).windowLayoutInfo(this).map { info ->

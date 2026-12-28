@@ -25,17 +25,26 @@ import com.fitzy.audily.R
 import com.fitzy.audily.audio.analyzer.ContentAudioAnalyzer
 import com.fitzy.audily.audio.analyzer.ContentHint
 import com.fitzy.audily.audio.dsp.DynamicsProcessor
+import com.fitzy.audily.audio.dsp.EffectPlan
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.fairComparison
+import com.fitzy.audily.audio.dsp.loudnessChangeDb
+import com.fitzy.audily.audio.dsp.plan
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Which side of a comparison at equal loudness is playing. */
+enum class Side { ORIGINAL, AUDILY }
 
 /** What the engine has reported. */
 data class EngineState(
@@ -45,6 +54,13 @@ data class EngineState(
     /** True when Android lets Audily see which app is playing. */
     val appAccess: Boolean = false,
     val app: PlayingApp? = null,
+    /** How much loudness matching changes the playing sound, or null when it cannot work. */
+    val matchDb: Float? = null,
+    /** True once enough has been heard to compare at equal loudness. */
+    val canCompare: Boolean = false,
+    val side: Side? = null,
+    /** How much louder Audily is than the original in normal use, while comparing. */
+    val louderByDb: Float? = null,
 )
 
 /** Keeps the effect attached while other apps are on screen. */
@@ -60,10 +76,14 @@ class EffectService : Service() {
     private var soundCheck = SoundCheck()
     private var mixVolume = MixVolume()
     private var mixDb = 0f
+    private var match = LoudnessMatch()
+    private var matchDb = 0f
+    /** Fixed while comparing, so neither side changes level. */
+    private var compareLevelDb = 0f
 
     private val reattach = Runnable {
         Diagnostics.record("reattach")
-        processor.attach(store.settings.value, mixDb)
+        processor.attach(plan())
         output?.release()
         output = null
         openLevel()
@@ -85,7 +105,7 @@ class EffectService : Service() {
     private val analyze = object : Runnable {
         override fun run() {
             val settings = store.settings.value
-            val listening = settings.auto && audio.isMusicActive && appChoice() == null
+            val listening = settings.auto && state.value.side == null && audio.isMusicActive && appChoice() == null
             val frame = if (listening) output?.frame() else null
             if (frame == null) {
                 analyzer.reset()
@@ -128,11 +148,17 @@ class EffectService : Service() {
         if (!state.value.on) {
             Diagnostics.record("on")
             mutableState.value = EngineState(on = true)
-            processor.attach(store.settings.value, mixDb)
+            processor.attach(plan())
             scope.launch {
                 store.settings.drop(1).collect { settings ->
-                    processor.update(settings, mixDb)
+                    processor.update(plan())
                     showNotification(settings.preset)
+                }
+            }
+            scope.launch {
+                state.map { it.side }.distinctUntilChanged().drop(1).collect { side ->
+                    Diagnostics.record("compare $side")
+                    processor.update(plan())
                 }
             }
             audio.registerAudioDeviceCallback(outputs, handler)
@@ -153,12 +179,23 @@ class EffectService : Service() {
         mutableState.value = EngineState()
     }
 
+    /** What the effect should do now, in normal use or on one side of a comparison. */
+    private fun plan(): EffectPlan {
+        val settings = store.settings.value
+        val side = state.value.side
+        if (side == null) return settings.plan(mixDb, matchDb)
+        val fair = settings.fairComparison(mixDb, compareLevelDb + mixDb)
+        val normal = settings.plan(mixDb, matchDb).loudnessChangeDb(compareLevelDb + mixDb)
+        mutableState.update { it.copy(louderByDb = normal) }
+        return if (side == Side.ORIGINAL) fair.original else fair.audily
+    }
+
     private fun onHealth(problem: EffectProblem?) {
         if (problem != state.value.problem) Diagnostics.record("health ${problem ?: "ok"}")
         val controlReturned = problem == null && state.value.problem?.kind == EffectProblem.Kind.CONTROL_LOST
         mutableState.update { it.copy(problem = problem) }
         when {
-            controlReturned -> handler.post { processor.update(store.settings.value, mixDb) }
+            controlReturned -> handler.post { processor.update(plan()) }
             // Try once, then leave the reason on screen. Never fight another app for control.
             problem?.kind == EffectProblem.Kind.DISABLED && !retried -> {
                 retried = true
@@ -188,8 +225,8 @@ class EffectService : Service() {
         mutableState.update { it.copy(appAccess = hasMediaAccess(), app = app) }
         val settings = store.settings.value
         val choice = appChoice()
-        if (settings.auto && choice != null && choice != settings.tone()) {
-            store.set(choice.copy(volumePercent = settings.volumePercent, auto = true))
+        if (settings.auto && state.value.side == null && choice != null && choice != settings.tone()) {
+            store.set(settings.withTone(choice, auto = true))
         }
     }
 
@@ -205,12 +242,26 @@ class EffectService : Service() {
     }
 
     private fun checkSound() {
-        val peak = output?.peakDb() ?: return
-        val mix = mixVolume.add(deviceVolumeDb(), peak)
-        if (mix != mixDb) {
-            Diagnostics.record("mix volume $mix dB, peak $peak dB")
+        val (peak, rms) = output?.level() ?: return
+        val volumeDb = deviceVolumeDb()
+        val mix = mixVolume.add(volumeDb, peak)
+        // With an unknown volume, a quiet app and a low volume look the same, so matching would fight the
+        // volume buttons.
+        val full = audio.isVolumeFixed ||
+            audio.getStreamVolume(AudioManager.STREAM_MUSIC) == audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        val canMatch = store.settings.value.matchLoudness && (volumeDb != null || full || mixVolume.appliedLater)
+        val gain = when {
+            state.value.side != null -> matchDb
+            audio.isMusicActive -> match.add(rms - mix, state.value.app?.packageName, canMatch)
+            else -> if (canMatch) matchDb else 0f
+        }
+        if (state.value.side == null) match.levelDb?.let { compareLevelDb = it }
+        mutableState.update { it.copy(matchDb = gain.takeIf { canMatch }, canCompare = match.levelDb != null) }
+        if (mix != mixDb || gain != matchDb) {
+            Diagnostics.record("mix volume $mix dB, peak $peak dB, rms $rms dB, match $gain dB")
             mixDb = mix
-            processor.update(store.settings.value, mixDb)
+            matchDb = gain
+            processor.update(plan())
         }
         val muted = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
             store.settings.value.volumePercent == 0
@@ -273,6 +324,9 @@ class EffectService : Service() {
         fun turnOn(context: Context) {
             context.startForegroundService(Intent(context, EffectService::class.java))
         }
+
+        /** Null goes back to normal use. */
+        fun compare(side: Side?) = mutableState.update { it.copy(side = side.takeIf { _ -> it.canCompare }) }
 
         fun turnOff(context: Context) {
             context.stopService(Intent(context, EffectService::class.java))

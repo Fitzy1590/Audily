@@ -13,6 +13,7 @@ import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.engine.EffectService
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.SettingsStore
+import com.fitzy.audily.audio.engine.Side
 import com.fitzy.audily.audio.engine.label
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -97,6 +98,15 @@ class EffectServiceTest {
         service.get().onStartCommand(shadowOf(stop).savedIntent, 0, 2)
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         service.destroy()
+    }
+
+    @Test
+    fun `comparing needs sound first and stops when Audily is turned off`() {
+        val service = Robolectric.buildService(EffectService::class.java, Intent()).create().startCommand(0, 1)
+        EffectService.compare(Side.ORIGINAL)
+        assertNull(EffectService.state.value.side)
+        service.destroy()
+        assertNull(EffectService.state.value.side)
     }
 
     @Test

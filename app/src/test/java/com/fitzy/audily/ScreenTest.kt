@@ -71,7 +71,7 @@ class ScreenTest {
     @get:Rule(order = 1)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND, appAccess = true, app = PlayingApp("yt", "YouTube", null)))
+    private val engine = mutableStateOf(EngineState(on = true, hearing = Hearing.SOUND, appAccess = true, app = PlayingApp("yt", "YouTube", null), matchDb = 3.5f))
     private val pinned = mutableStateOf<Settings?>(null)
     private val settings = mutableStateOf(Settings())
 
@@ -81,6 +81,7 @@ class ScreenTest {
         { engine.value = EngineState(it) }, { settings.value = it },
         {}, { settings.value = settings.value.copy(auto = it) }, {}, {},
         pinned = pinned.value, onPin = { pinned.value = it?.tone() },
+        onCompare = { engine.value = engine.value.copy(side = it) },
     )
 
     private fun phone(tabletop: Boolean = false) =
@@ -204,6 +205,11 @@ class ScreenTest {
         assertEquals(Preset.MOVIES, pinned.value?.preset)
         assertTrue(!closed)
         save("quick")
+        engine.value = engine.value.copy(canCompare = true, louderByDb = 4.2f)
+        compose.onNodeWithText("Compare at the same loudness").performClick()
+        compose.onNodeWithText("Original").assertIsSelected()
+        compose.onNodeWithText("Enhanced").performClick().assertIsSelected()
+        save("quick-compare")
         compose.onRoot().performTouchInput { click(Offset(centerX, 20f)) }
         assertTrue(closed)
     }

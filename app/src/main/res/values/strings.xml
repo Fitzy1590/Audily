@@ -43,8 +43,15 @@
     <string name="percent">%1$d%%</string>
 
     <string name="check_sound">Check sound reaches Audily</string>
-    <string name="check_sound_detail">Android asks for microphone access. Audily never listens to the microphone.</string>
+    <string name="check_sound_detail">This also lets Audily match loudness. Android asks for microphone access, but Audily never listens to the microphone.</string>
     <string name="auto_refused">Auto needs microphone access to read what is playing. You can allow it in Android\'s settings for Audily.</string>
+    <string name="compare">Compare at the same loudness</string>
+    <string name="original">Original</string>
+    <string name="with_audily">Enhanced</string>
+    <string name="compare_detail">Both sides now play about equally loud. In normal use Audily changes the loudness by about %1$s.</string>
+    <string name="match">Match loudness between apps</string>
+    <string name="match_detail">Changing this sound by %1$s</string>
+    <string name="match_blocked">Turn this device\'s volume to full, then set the volume on your speaker or soundbar.</string>
     <string name="quick_name">Audily presets</string>
     <string name="pin">Always use %1$s for %2$s</string>
     <string name="pin_kept">Always using %1$s for %2$s</string>

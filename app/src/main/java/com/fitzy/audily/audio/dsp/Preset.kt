@@ -47,9 +47,14 @@ data class Settings(
     val volumePercent: Int = 100,
     /** Audily picks the preset. Any choice the user makes about tone turns this off. */
     val auto: Boolean = false,
+    val matchLoudness: Boolean = true,
 ) {
-    fun with(preset: Preset, auto: Boolean = false) = Settings(preset, volumePercent = volumePercent, auto = auto)
+    fun with(preset: Preset, auto: Boolean = false) = withTone(Settings(preset), auto)
+
+    /** Takes the sound of [other] and keeps what is not part of it. */
+    fun withTone(other: Settings, auto: Boolean) =
+        other.copy(volumePercent = volumePercent, auto = auto, matchLoudness = matchLoudness)
 
     /** Only what shapes the sound, for comparing and remembering. */
-    fun tone() = copy(volumePercent = 100, auto = false)
+    fun tone() = copy(volumePercent = 100, auto = false, matchLoudness = true)
 }

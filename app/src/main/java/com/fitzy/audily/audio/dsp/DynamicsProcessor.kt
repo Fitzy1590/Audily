@@ -9,7 +9,7 @@ data class EffectProblem(val kind: Kind, val detail: String = "") {
 }
 
 /**
- * Applies [Settings] to the device's global output mix (audio session 0), which carries other apps'
+ * Applies an [EffectPlan] to the device's global output mix (audio session 0), which carries other apps'
  * sound. Android marks this use as deprecated, so every change of health goes to [onHealth], with
  * null meaning healthy. Use it from one thread.
  */
@@ -22,9 +22,8 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
     val hasControl: Boolean get() = effect?.hasControl() == true
 
     /** Creates the effect again from nothing. */
-    fun attach(settings: Settings, mixDb: Float) {
+    fun attach(plan: EffectPlan) {
         release()
-        val plan = settings.plan(mixDb)
         val created = try {
             DynamicsProcessing(PRIORITY, GLOBAL_SESSION, config(plan))
         } catch (e: RuntimeException) {
@@ -46,10 +45,9 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
     }
 
     /** Changes the running effect without recreating it, so the sound does not drop out. */
-    fun update(settings: Settings, mixDb: Float) {
-        val current = effect ?: return attach(settings, mixDb)
+    fun update(plan: EffectPlan) {
+        val current = effect ?: return attach(plan)
         if (!current.hasControl()) return
-        val plan = settings.plan(mixDb)
         try {
             val old = applied
             plan.eq.forEachIndexed { i, band ->

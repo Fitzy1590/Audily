@@ -6,11 +6,14 @@ import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.eqBands
+import com.fitzy.audily.audio.dsp.fairComparison
+import com.fitzy.audily.audio.dsp.loudnessChangeDb
 import com.fitzy.audily.audio.dsp.plan
 import com.fitzy.audily.audio.dsp.volumeDb
 import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.LoudnessMatch
 import com.fitzy.audily.audio.engine.MixVolume
 import com.fitzy.audily.audio.engine.SoundCheck
 import com.fitzy.audily.audio.engine.usualPreset
@@ -143,5 +146,69 @@ class EngineLogicTest {
         assertEquals(Preset.MOVIES, usualPreset("com.netflix.ninja"))
         assertEquals(Preset.GAMING, usualPreset("any", ApplicationInfo.CATEGORY_GAME))
         assertEquals(null, usualPreset("com.google.android.youtube.tv", ApplicationInfo.CATEGORY_VIDEO))
+    }
+
+    @Test
+    fun `quiet and loud apps end up close, slowly, and pauses change nothing`() {
+        fun settle(level: Float, match: LoudnessMatch = LoudnessMatch(), app: String = "a"): Float {
+            var gain = 0f
+            repeat(60) { gain = match.add(level, app) }
+            return gain
+        }
+        assertEquals(6f, settle(-27f), 0.3f)
+        assertEquals(-3f, settle(-10f), 0.3f)
+        assertEquals(0f, settle(-15f))
+
+        val match = LoudnessMatch()
+        val before = settle(-20f, match)
+        repeat(100) { assertEquals(before, match.add(-90f, "a")) }
+        var last = before
+        repeat(60) {
+            val next = match.add(-10f, "b")
+            assertTrue(last - next in 0f..1f)
+            last = next
+        }
+        assertEquals(-3f, last, 0.3f)
+    }
+
+    @Test
+    fun `matched sound is compressed as if the app had been that loud`() {
+        val plain = Settings(Preset.MOVIES).plan()
+        val matched = Settings(Preset.MOVIES).plan(matchDb = 6f)
+        assertEquals(plain.volumeDb + 6f, matched.volumeDb)
+        plain.compressor.zip(matched.compressor).forEach { (a, b) -> assertEquals(a.gainAt(-14f), b.gainAt(-20f), 0.01f) }
+    }
+
+    @Test
+    fun `changing the preset keeps volume and loudness matching`() {
+        val next = Settings(volumePercent = 150, matchLoudness = false).with(Preset.MUSIC)
+        assertEquals(Settings(Preset.MUSIC, volumePercent = 150, matchLoudness = false), next)
+    }
+
+    /** Averages over seven recordings from a simulation of Android's effect, at -27, -20 and -14 dB. */
+    @Test
+    fun `estimated loudness agrees with the simulation`() {
+        val simulated = mapOf(
+            Preset.TV_NEWS to listOf(5.7f, 3.7f, 0.4f),
+            Preset.MOVIES to listOf(7.1f, 4.2f, 0.4f),
+            Preset.MUSIC to listOf(1.7f, 1.6f, -0.3f),
+            Preset.SPORTS to listOf(6.7f, 3.8f, 0.3f),
+            Preset.GAMING to listOf(4.9f, 3.1f, 0.1f),
+            Preset.NIGHT to listOf(6f, 2.1f, -1.5f),
+        )
+        for ((preset, expected) in simulated) {
+            listOf(-27f, -20f, -14f).zip(expected).forEach { (level, change) ->
+                assertEquals("$preset at $level", change, Settings(preset).plan().loudnessChangeDb(level), 1f)
+            }
+        }
+    }
+
+    @Test
+    fun `both sides of a comparison are equally loud and neither is raised`() {
+        for (preset in Preset.entries) for (level in listOf(-35f, -27f, -20f)) {
+            val fair = Settings(preset, volumePercent = 200).fairComparison(mixDb = 0f, levelDb = level)
+            assertEquals(fair.original.loudnessChangeDb(level), fair.audily.loudnessChangeDb(level), 0.7f)
+            assertTrue(fair.original.volumeDb <= 0f && fair.audily.volumeDb <= 0f)
+        }
     }
 }

@@ -68,6 +68,13 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 2. **Given** Audily may see which app is playing, **when** Luke chooses "Always use", **then** Auto returns to that preset and tuning whenever that app plays.
 3. **Given** Luke picks another preset by hand, **then** it stays until Auto is turned back on.
 
+### Story 5: Hearing whether Audily is better or only louder (P1)
+
+Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a simulation on seven recordings, Audily made quiet sound (-27 dB) 5 to 7 dB louder with every preset but Music, and sound at -14 dB hardly louder.
+
+1. **Given** sound has played for a few seconds, **when** Luke chooses "Compare at the same loudness", **then** Original and Enhanced play about equally loud, by lowering the louder one.
+2. **Given** a comparison is running, **then** Auto, volume and loudness matching change nothing.
+
 ### Story 4: Shield remote (P2)
 
 1. **Given** the home screen, **when** Luke uses only the D-pad, **then** every control can be reached and changed.
@@ -92,6 +99,7 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 - **FR-008**: Audio MUST NOT be stored or sent. The app does not request the internet permission. Notification access is used only to find the playing app, and every notification type is switched off.
 - **FR-009**: Diagnostic logging MUST be off by default. One tap exports a redacted `.txt` with system details, state and timestamped errors.
 - **FR-010**: Background operation MUST use a foreground service with a visible notification and a stop action.
+- **FR-011**: Loudness matching MUST change an app's level by -3 to +6 dB at most, no faster than 1 dB a second, and MUST stay off when the device volume is unknown and not full.
 
 ### Presets
 

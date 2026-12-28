@@ -32,6 +32,7 @@ import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.eqBands
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
+import com.fitzy.audily.audio.engine.Side
 import com.fitzy.audily.audio.engine.label
 import com.fitzy.audily.ui.theme.Contour
 import com.fitzy.audily.ui.theme.Type
@@ -55,6 +56,7 @@ data class ScreenModel(
     val pinned: Settings? = null,
     val onPin: (Settings?) -> Unit = {},
     val onAppAccess: () -> Unit = {},
+    val onCompare: (Side?) -> Unit = {},
     /** Null where the device has no quick settings panel to add to. */
     val onAddTile: (() -> Unit)? = null,
 )
@@ -155,7 +157,23 @@ fun Presets(model: ScreenModel, pill: Pill, autoModifier: Modifier = Modifier) {
                 model.onPin(if (kept) null else model.settings)
             }
         }
+        if (model.engine.canCompare) Compare(model, pill)
     }
+}
+
+/** Louder nearly always sounds better, so the only fair test is at the same loudness. */
+@Composable
+private fun Compare(model: ScreenModel, pill: Pill) {
+    val side = model.engine.side
+    pill(stringResource(R.string.compare), side != null, Modifier.fillMaxWidth()) {
+        model.onCompare(if (side == null) Side.ORIGINAL else null)
+    }
+    if (side == null) return
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        pill(stringResource(R.string.original), side == Side.ORIGINAL, Modifier.weight(1f)) { model.onCompare(Side.ORIGINAL) }
+        pill(stringResource(R.string.with_audily), side == Side.AUDILY, Modifier.weight(1f)) { model.onCompare(Side.AUDILY) }
+    }
+    model.engine.louderByDb?.let { BasicText(stringResource(R.string.compare_detail, decibels(it)), style = Type.body) }
 }
 
 @Composable
@@ -189,6 +207,21 @@ fun Extras(model: ScreenModel, pill: Pill) {
         if (model.engine.on && model.engine.hearing == Hearing.NOT_ALLOWED) {
             pill(stringResource(R.string.check_sound), null, Modifier.fillMaxWidth(), model.onCheckSound)
             BasicText(stringResource(R.string.check_sound_detail), style = Type.body)
+        }
+        if (model.engine.on && model.engine.hearing !in listOf(Hearing.NOT_ALLOWED, Hearing.UNAVAILABLE)) {
+            val on = model.settings.matchLoudness
+            val change = model.engine.matchDb
+            pill(stringResource(R.string.match), on, Modifier.fillMaxWidth()) {
+                model.onSettings(model.settings.copy(matchLoudness = !on))
+            }
+            if (on) {
+                val detail = if (change == null) {
+                    stringResource(R.string.match_blocked)
+                } else {
+                    stringResource(R.string.match_detail, decibels(change))
+                }
+                BasicText(detail, style = Type.body)
+            }
         }
         if (model.engine.on && !model.engine.appAccess) {
             pill(stringResource(R.string.app_access), null, Modifier.fillMaxWidth(), model.onAppAccess)
