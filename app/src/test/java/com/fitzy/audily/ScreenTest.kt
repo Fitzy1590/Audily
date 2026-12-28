@@ -216,8 +216,11 @@ class ScreenTest {
         engine.value = engine.value.copy(canCompare = true, louderByDb = 4.2f)
         compose.onNodeWithText("Compare at the same loudness").performClick()
         compose.onNodeWithText("Original").assertIsSelected()
-        compose.onNodeWithText("Enhanced").performClick().assertIsSelected()
+        compose.onNodeWithText("Warm").performClick().assertIsSelected()
         save("quick-compare")
+        compose.onNodeWithText("Keep Warm").performClick()
+        assertEquals(2f, settings.value.speechLiftDb)
+        assertEquals(null, engine.value.side)
         compose.onRoot().performTouchInput { click(Offset(centerX, 20f)) }
         assertTrue(closed)
     }

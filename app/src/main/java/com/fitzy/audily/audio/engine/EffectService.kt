@@ -29,6 +29,7 @@ import com.fitzy.audily.audio.dsp.EffectPlan
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.VoiceSound
 import com.fitzy.audily.audio.dsp.fairComparison
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
 import com.fitzy.audily.audio.dsp.plan
@@ -44,7 +45,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Which side of a comparison at equal loudness is playing. */
-enum class Side { ORIGINAL, AUDILY }
+enum class Side(val voice: VoiceSound? = null) {
+    ORIGINAL,
+    ENHANCED,
+    WARM(VoiceSound.WARM),
+    BALANCED(VoiceSound.BALANCED),
+    CLEAR(VoiceSound.CLEAR),
+}
+
+/** The settings heard on this side. */
+fun Settings.on(side: Side) =
+    side.voice?.let { copy(speechLiftDb = it.speechLiftDb, warmthDb = it.warmthDb) } ?: this
 
 /** What the engine has reported. */
 data class EngineState(
@@ -181,8 +192,8 @@ class EffectService : Service() {
 
     /** What the effect should do now, in normal use or on one side of a comparison. */
     private fun plan(): EffectPlan {
-        val settings = store.settings.value
         val side = state.value.side
+        val settings = store.settings.value.let { if (side == null) it else it.on(side) }
         if (side == null) return settings.plan(mixDb, matchDb)
         val fair = settings.fairComparison(mixDb, compareLevelDb + mixDb)
         val normal = settings.plan(mixDb, matchDb).loudnessChangeDb(compareLevelDb + mixDb)

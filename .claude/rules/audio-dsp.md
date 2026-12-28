@@ -12,5 +12,6 @@ paths:
 - `DynamicsProcessing` calls can throw or lose control. Check `hasControl()`, release on stop, and show the real state in the UI.
 - Compressor thresholds follow the device volume through `MixVolume`. Keep its check that the mix really is lowered.
 - Judge every preset at equal loudness with `loudnessChangeDb`. Louder is not better.
+- Natural, full voices come before clarity. Keep the lift within 3 dB of the 250 to 630 Hz bands; 0.8 broke this and sounded thin.
 - Raise `TUNING` in `SettingsStore` when the preset table changes.
 - Every change to the preset table or bands gets a JVM test of the resulting gain.

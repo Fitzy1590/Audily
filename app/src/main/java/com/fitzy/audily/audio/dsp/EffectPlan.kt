@@ -42,12 +42,15 @@ fun Settings.eqBands(): List<Band> {
     return eqEdges.map { upper ->
         val centre = sqrt(lower * upper)
         lower = upper
-        // Warmth is a broad rise over the fundamentals and first harmonics of voices.
+        // Warmth fades out slowly up to 1 kHz. A dip there takes the body out of a voice.
         val bass = when {
             upper <= 120f -> preset.shelfDb + warmthDb * 0.5f
             upper <= 250f -> preset.shelfDb + warmthDb
-            upper <= 400f -> preset.shelfDb * 0.5f + warmthDb * 0.7f
-            upper <= 630f -> warmthDb * 0.3f
+            // Night's bass cut stays below the body of voices.
+            upper <= 400f -> maxOf(0f, preset.shelfDb) * 0.5f + warmthDb * 0.9f
+            upper <= 630f -> warmthDb * 0.7f
+            upper <= 800f -> warmthDb * 0.5f
+            upper <= 1_000f -> warmthDb * 0.3f
             else -> 0f
         }
         val air = if (upper > 8_000f) preset.airDb else 0f
@@ -68,9 +71,9 @@ private fun ramp(hz: Float, from: Float, to: Float): Float {
  * Speech has far less energy above 5 kHz than below it. With one threshold for all bands only the middle
  * would be compressed, which dulls the 1 to 4 kHz lift and lets the top end stick out.
  */
-private const val SIBILANCE_OFFSET_DB = -12f
-private const val AIR_OFFSET_DB = -17f
-private const val DE_ESSER_THRESHOLD_DB = -34f
+private const val SIBILANCE_OFFSET_DB = -9f
+private const val AIR_OFFSET_DB = -14f
+private const val DE_ESSER_THRESHOLD_DB = -30f
 
 private fun Settings.compressorBands(): List<CompressorBand> {
     val base = preset.compression

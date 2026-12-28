@@ -5,6 +5,7 @@ import com.fitzy.audily.audio.dsp.CompressorBand
 import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.VoiceSound
 import com.fitzy.audily.audio.dsp.eqBands
 import com.fitzy.audily.audio.dsp.fairComparison
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
@@ -48,20 +49,20 @@ class EngineLogicTest {
         makeupDb - maxOf(0f, levelDb - thresholdDb) * (1 - 1 / ratio)
 
     /**
-     * Louder can pass for better, so every change is judged against the overall change in loudness. The
-     * band levels are those of average speech and music at [level].
+     * Luke heard version 0.8 as thin: it lifted 1 to 4 kHz far above the body of the voice. Compression
+     * treats everything from 250 Hz to 5 kHz alike, so the EQ alone decides that balance.
      */
     @Test
-    fun `voices get clearer and fuller at the same loudness, and never thinner`() {
-        for (preset in Preset.entries.filter { it != Preset.MUSIC }) for (level in listOf(-27f, -16f)) {
-            val plan = Settings(preset).plan()
-            val loudness = plan.loudnessChangeDb(level)
-            val bassEq = plan.eq.single { it.upperHz == 250f }.gainDb
-            val body = bassEq + plan.compressor[0].gainAt(level - 4f + bassEq) - loudness
-            val presence = gainAt(plan.eq, preset.peakHz) + plan.compressor[1].gainAt(level - 1f) - loudness
-            assertTrue("$preset at $level: body $body", body > 0f)
-            assertTrue("$preset at $level: presence $presence", presence > 2f)
+    fun `no voice sound is thin`() {
+        for (preset in Preset.entries.filter { it != Preset.MUSIC && it != Preset.GAMING }) for (voice in VoiceSound.entries) {
+            val eq = Settings(preset, voice.speechLiftDb, voice.warmthDb).eqBands()
+            fun at(hz: Float) = eq.single { it.upperHz == hz }.gainDb
+            val top = eq.filter { it.upperHz in 1_250f..5_000f }.maxOf { it.gainDb }
+            assertTrue("$preset $voice", top - at(400f) <= 3f)
+            assertTrue("$preset $voice", top - at(630f) <= 3f)
         }
+        assertEquals(VoiceSound.BALANCED.speechLiftDb, Preset.TV_NEWS.speechLiftDb)
+        assertEquals(VoiceSound.BALANCED.warmthDb, Preset.TV_NEWS.warmthDb)
     }
 
     @Test
@@ -193,12 +194,12 @@ class EngineLogicTest {
     @Test
     fun `estimated loudness agrees with the simulation`() {
         val simulated = mapOf(
-            Preset.TV_NEWS to listOf(5.4f, 2.4f, -0.6f),
-            Preset.MOVIES to listOf(5.5f, 2.5f, -0.6f),
-            Preset.MUSIC to listOf(1.7f, 1.5f, -0.3f),
-            Preset.SPORTS to listOf(5.1f, 1.4f, -1.8f),
-            Preset.GAMING to listOf(3.5f, 1.6f, -0.8f),
-            Preset.NIGHT to listOf(3f, -1.2f, -4.7f),
+            Preset.TV_NEWS to listOf(5.1f, 3f, 0f),
+            Preset.MOVIES to listOf(5.5f, 3.4f, 0.1f),
+            Preset.MUSIC to listOf(1.8f, 1.6f, -0.2f),
+            Preset.SPORTS to listOf(4.8f, 2.8f, -0.1f),
+            Preset.GAMING to listOf(3.7f, 1.8f, -0.7f),
+            Preset.NIGHT to listOf(3.9f, 0.8f, -1.9f),
         )
         for ((preset, expected) in simulated) {
             listOf(-27f, -20f, -14f).zip(expected).forEach { (level, change) ->

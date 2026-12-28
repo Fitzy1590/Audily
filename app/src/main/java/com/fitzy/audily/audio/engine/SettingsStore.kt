@@ -88,7 +88,7 @@ class SettingsStore private constructor(context: Context) {
         private const val PIN = "app:"
 
         /** Raise this whenever the preset table changes. */
-        private const val TUNING = 8
+        private const val TUNING = 9
 
         @Volatile private var instance: SettingsStore? = null
 

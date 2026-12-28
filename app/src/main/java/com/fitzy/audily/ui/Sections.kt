@@ -34,6 +34,7 @@ import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
 import com.fitzy.audily.audio.engine.Side
 import com.fitzy.audily.audio.engine.label
+import com.fitzy.audily.audio.engine.on
 import com.fitzy.audily.ui.theme.Contour
 import com.fitzy.audily.ui.theme.Type
 
@@ -169,9 +170,21 @@ private fun Compare(model: ScreenModel, pill: Pill) {
         model.onCompare(if (side == null) Side.ORIGINAL else null)
     }
     if (side == null) return
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        pill(stringResource(R.string.original), side == Side.ORIGINAL, Modifier.weight(1f)) { model.onCompare(Side.ORIGINAL) }
-        pill(stringResource(R.string.with_audily), side == Side.AUDILY, Modifier.weight(1f)) { model.onCompare(Side.AUDILY) }
+    // Music and games have no single voice to shape, so they are only compared as they are.
+    val voices = model.settings.preset != Preset.MUSIC && model.settings.preset != Preset.GAMING
+    val sides = Side.entries.filter { it == Side.ORIGINAL || (it.voice != null) == voices }
+    for (pair in sides.chunked(2)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (choice in pair) {
+                pill(stringResource(choice.label), side == choice, Modifier.weight(1f)) { model.onCompare(choice) }
+            }
+        }
+    }
+    if (side.voice != null) {
+        pill(stringResource(R.string.keep_voice, stringResource(side.label)), null, Modifier.fillMaxWidth()) {
+            model.onSettings(model.settings.on(side).copy(auto = false))
+            model.onCompare(null)
+        }
     }
     model.engine.louderByDb?.let { BasicText(stringResource(R.string.compare_detail, decibels(it)), style = Type.body) }
 }
@@ -235,3 +248,12 @@ fun Extras(model: ScreenModel, pill: Pill) {
         pill(stringResource(R.string.export), null, Modifier.fillMaxWidth(), model.onExport)
     }
 }
+
+private val Side.label
+    get() = when (this) {
+        Side.ORIGINAL -> R.string.original
+        Side.ENHANCED -> R.string.enhanced
+        Side.WARM -> R.string.voice_warm
+        Side.BALANCED -> R.string.voice_balanced
+        Side.CLEAR -> R.string.voice_clear
+    }

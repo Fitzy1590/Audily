@@ -19,7 +19,7 @@ Updated 2026-12-28.
 - [x] Probe result on Nvidia Shield TV 2019: other apps' sound changed
 - [x] System engine, service and status. Not yet heard on a device
 - [x] Fold and TV interface. Not yet seen on a device
-- [ ] Tune the preset values by ear. Version 0.7 made no real difference at equal loudness; 0.8 is the retune to judge
+- [ ] Tune the preset values by ear. Version 0.7 made no real difference at equal loudness; 0.8 sounded thin and unnatural; 0.9 offers three voice sounds to choose from
 - [x] Content analyzer and automatic presets. Not yet tried on a device
 - [x] Playing app, a sound per app, and the quick panel. Not yet tried on a device
 - [x] Compression that follows the device volume. Not yet heard on a device
@@ -29,7 +29,7 @@ Updated 2026-12-28.
 
 ## Open risks
 
-- Equal loudness is estimated, usually within 1.7 dB and at most 2.1 dB out in simulation. Judge presets by tone, not by a small level difference.
+- Equal loudness is estimated, usually within 1.6 dB and at most 1.9 dB out in simulation. Judge presets by tone, not by a small level difference.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
 - The system limiter follows RMS, so loud peaks can still clip at 200% volume.
