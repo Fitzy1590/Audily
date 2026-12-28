@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Audily</string>
+    <string name="sound_off">Off</string>
+    <string name="sound_off_detail">Normal sound</string>
+    <string name="sound_muffled">Muffled</string>
+    <string name="sound_muffled_detail">Should sound like it is behind a wall</string>
+    <string name="sound_speech">Speech lift</string>
+    <string name="sound_speech_detail">+6.5 dB from 1 to 4 kHz</string>
+    <string name="status_off">Off</string>
+    <string name="status_attached">Effect attached. Your ears decide if it works.</string>
+    <string name="status_problem">Not processing: %1$s</string>
+    <string name="problem_create">this device refused the effect (%1$s)</string>
+    <string name="problem_enable">this device would not turn the effect on (code %1$d)</string>
+    <string name="problem_control">another app took control of the effect</string>
+    <string name="problem_disabled">the system turned the effect off</string>
+    <string name="curve_caption">Shape of this setting, not a measurement</string>
+    <string name="curve_description">Gain curve for %1$s</string>
+    <string name="steps">Choose Muffled, then play something in another app. If it sounds muffled, Audily can process that app. Then compare Off and Speech lift.</string>
+    <string name="level_ask">Check sound level</string>
+    <string name="level_ask_detail">Android asks for microphone access. Audily doesn\'t record or listen to the microphone.</string>
+    <string name="level_title">Loudest sound in the last minute</string>
+    <string name="level_none">None seen</string>
+    <string name="level_unavailable">Not available on this device</string>
+    <string name="level_value">%1$.0f dB</string>
+    <string name="device">%1$s %2$s, Android %3$s</string>
+    <string name="channel_name">Audio effect</string>
+    <string name="notification_title">%1$s is on</string>
+    <string name="notification_stop">Turn off</string>
+</resources>

@@ -1,6 +1,6 @@
 # Audily architecture
 
-Describes Option A as revised in `SPEC.md`: two engines behind one interface. No application code exists yet.
+Describes Option A as revised in `SPEC.md`: two engines behind one interface. Only the device test app (step 1 of the build order) exists.
 
 ## Audio paths
 

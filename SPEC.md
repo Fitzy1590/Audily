@@ -2,7 +2,7 @@
 
 **Package**: `com.fitzy.audily`
 **Created**: 2026-12-28
-**Status**: Draft, theme 3 Contour chosen, waiting for Luke's choice of option A or B
+**Status**: Draft, Luke chose option A and theme 3 Contour on 2026-12-28. Waiting for the device test
 **Targets**: Samsung Galaxy Z Fold 6, Nvidia Shield TV 2019
 
 Evidence tags: [ESTABLISHED] confirmed in a source that was opened, or calculated here. [PLAUSIBLE] inferred. [UNCERTAIN] verify before acting.

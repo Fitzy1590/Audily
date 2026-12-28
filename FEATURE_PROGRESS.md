@@ -10,11 +10,11 @@ Updated 2026-12-28.
 - [x] `SPEC.md` and `ARCHITECTURE.md`
 - [x] `VOTING_CARD.html` with four themes
 - [x] Theme vote: 3. Contour
-- [ ] Option vote: A or B
+- [x] Option vote: A, full suite
 
-## Phase 2: code, blocked by the vote
+## Phase 2: code
 
-- [ ] Gradle project and session 0 device probe
+- [x] Gradle project and session 0 device test app
 - [ ] Probe result on Galaxy Z Fold 6
 - [ ] Probe result on Nvidia Shield TV 2019
 - [ ] System engine, service and status
@@ -26,4 +26,6 @@ Updated 2026-12-28.
 
 - Session 0 effects are deprecated and unconfirmed on both target devices.
 - Shield passthrough audio may skip Audily entirely.
-- The build stop hook does nothing until `gradlew` exists. The project's cloud environment has no Android SDK set up.
+- The cloud environment has no Android SDK by default. Each new session must install it, or a setup script should.
+- Debug builds are signed with a key made per machine, so a build from another session needs the old app uninstalled first.
+- The test app targets API 36. API 37 tightens background audio, so check that before raising it.
