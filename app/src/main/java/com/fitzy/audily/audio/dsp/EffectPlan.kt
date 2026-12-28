@@ -15,9 +15,24 @@ data class CompressorBand(
 )
 
 /** Every value the system effect needs for one [Settings]. */
-data class EffectPlan(val eq: List<Band>, val compressor: List<CompressorBand>, val volumeDb: Float)
+data class EffectPlan(
+    val eq: List<Band>,
+    val compressor: List<CompressorBand>,
+    val volumeDb: Float,
+    /** The RMS level that the limiter holds sound to. */
+    val limiterDb: Float = LIMITER_DB,
+)
 
 private const val MIN_HZ = 20f
+
+/**
+ * Android's limiter follows the RMS level, not peaks. Peaks run 10 dB or more above RMS, so a limit near
+ * 0 dBFS would let boosted sound clip. Above 100% the user has asked for more, so the limit rises with
+ * the volume. Without that the limiter would take back nearly all of the boost from loud sound.
+ */
+private const val LIMITER_DB = -10f
+private const val LIMITER_RISE_DB = 4f
+
 private const val MUTE_DB = -96f
 
 private val eqEdges = listOf(
@@ -33,6 +48,7 @@ fun Settings.plan(mixDb: Float = 0f, matchDb: Float = 0f) = EffectPlan(
     eqBands(),
     compressorBands().map { it.copy(thresholdDb = it.thresholdDb + mixDb - matchDb) },
     volumeDb(volumePercent) + matchDb,
+    LIMITER_DB + LIMITER_RISE_DB * ((volumePercent - 100) / 100f).coerceIn(0f, 1f),
 )
 
 fun volumeDb(percent: Int) = if (percent <= 0) MUTE_DB else 20 * log10(percent / 100f)

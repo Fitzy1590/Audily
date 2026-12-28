@@ -32,7 +32,7 @@ Updated 2026-12-28.
 - Equal loudness is estimated, usually within 1.6 dB and at most 1.9 dB out in simulation. Judge presets by tone, not by a small level difference.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
-- The system limiter follows RMS, so loud peaks can still clip at 200% volume.
+- The system limiter follows RMS and its limit rises above 100% volume, so loud peaks can clip there. On loud sound 200% adds about 3 dB, not 6.
 - Luke's Shield has no screen for notification access, so a computer with adb is needed.
 - Some video apps may pause when the quick panel opens over them.
 - Shield passthrough audio may skip Audily entirely.

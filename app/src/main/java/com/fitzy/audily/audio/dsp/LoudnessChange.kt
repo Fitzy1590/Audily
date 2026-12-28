@@ -18,8 +18,6 @@ private val earWeight = floatArrayOf(
 /** Sound moves around its average, so the compressor is judged at a common level and at a loud one. */
 private val aroundAverage = floatArrayOf(0f, 6f)
 
-private const val LIMITER_DB = -10f
-
 /**
  * How much louder this plan makes typical sound whose average level is [levelDb], in dB. Audily never
  * sees the processed sound, so this is an estimate. Against a simulation of Android's effect on seven
@@ -43,7 +41,15 @@ private fun EffectPlan.changeAt(levelDb: Float): Float {
     val weights = eq.indices.map { power(typicalSound[it] + earWeight[it]) }
     val louder = decibels(eq.indices.sumOf { weights[it] * power(gains[it]) } / weights.sum()) + volumeDb
     val output = decibels(eq.indices.sumOf { power(typicalSound[it] + levelDb + gains[it]) }) + volumeDb
-    return louder - max(0f, output - LIMITER_DB)
+    return louder - max(0f, output - limiterDb)
+}
+
+/** True when the sound is already so loud that a good part of a boost above 100% has nowhere to go. */
+fun Settings.boostIsSpent(mixDb: Float, matchDb: Float, levelDb: Float): Boolean {
+    if (volumePercent <= 100) return false
+    val gained = plan(mixDb, matchDb).loudnessChangeDb(levelDb) -
+        copy(volumePercent = 100).plan(mixDb, matchDb).loudnessChangeDb(levelDb)
+    return gained < volumeDb(volumePercent) * 0.75f
 }
 
 /** Two plans for hearing [Settings] and the original sound at the same loudness. The louder is lowered. */

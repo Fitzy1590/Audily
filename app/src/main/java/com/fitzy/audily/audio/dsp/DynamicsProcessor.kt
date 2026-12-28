@@ -57,6 +57,7 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
                 if (band != old?.compressor?.get(i)) current.setMbcBandAllChannelsTo(i, band.toEffect())
             }
             if (plan.volumeDb != old?.volumeDb) current.setPostEqBandAllChannelsTo(0, volumeBand(plan))
+            if (plan.limiterDb != old?.limiterDb) current.setLimiterAllChannelsTo(limiter(plan))
             applied = plan
         } catch (e: RuntimeException) {
             applied = null
@@ -98,7 +99,7 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
             .setPreEqAllChannelsTo(eq)
             .setMbcAllChannelsTo(compressor)
             .setPostEqAllChannelsTo(volume)
-            .setLimiterAllChannelsTo(limiter())
+            .setLimiterAllChannelsTo(limiter(plan))
             .build()
     }
 
@@ -111,11 +112,8 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
     /** Volume sits after the compressor and before the limiter. */
     private fun volumeBand(plan: EffectPlan) = DynamicsProcessing.EqBand(true, 20_000f, plan.volumeDb)
 
-    /**
-     * Android's limiter follows the RMS level, not peaks. Peaks run roughly 10 dB above RMS, so a
-     * threshold near 0 dBFS would let boosted sound clip. It still cannot guarantee a peak ceiling.
-     */
-    private fun limiter() = DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 20f, -10f, 0f)
+    private fun limiter(plan: EffectPlan) =
+        DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 20f, plan.limiterDb, 0f)
 
     private companion object {
         const val GLOBAL_SESSION = 0

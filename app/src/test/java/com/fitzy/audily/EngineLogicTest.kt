@@ -6,6 +6,7 @@ import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.VoiceSound
+import com.fitzy.audily.audio.dsp.boostIsSpent
 import com.fitzy.audily.audio.dsp.eqBands
 import com.fitzy.audily.audio.dsp.fairComparison
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
@@ -215,5 +216,17 @@ class EngineLogicTest {
             assertEquals(fair.original.loudnessChangeDb(level), fair.audily.loudnessChangeDb(level), 0.7f)
             assertTrue(fair.original.volumeDb <= 0f && fair.audily.volumeDb <= 0f)
         }
+    }
+
+    @Test
+    fun `raising the volume is heard on loud sound too, and says when little room is left`() {
+        fun gained(level: Float) = Settings(volumePercent = 200).plan().loudnessChangeDb(level) -
+            Settings().plan().loudnessChangeDb(level)
+        assertTrue("${gained(-27f)}", gained(-27f) > 5f)
+        assertTrue("${gained(-14f)}", gained(-14f) > 2.5f)
+        assertEquals(-10f, Settings().plan().limiterDb)
+        assertTrue(Settings(volumePercent = 200).boostIsSpent(0f, 0f, -11f))
+        assertFalse(Settings(volumePercent = 200).boostIsSpent(0f, 0f, -27f))
+        assertFalse(Settings().boostIsSpent(0f, 0f, -11f))
     }
 }

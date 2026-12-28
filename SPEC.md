@@ -18,7 +18,7 @@ Evidence:
 - Playback capture gives an app a copy of another app's audio, after a consent prompt, and only if that app allows it. The documentation describes no way to replace the original, so processed audio would play on top of it. [ESTABLISHED] for the copy, [PLAUSIBLE] for the doubling. [Source: [Capture video and audio playback](https://developer.android.com/media/platform/av-capture)]
 - Open-source projects report that Dolby passthrough and tunneled playback skip session 0 effects on TVs, and that one Android 11 TV box distorted. [UNCERTAIN] for Shield. [Source: [android-tv-volume-leveler](https://github.com/lukumaki/android-tv-volume-leveler)]
 - Luke ran the device test app on the Fold 6 and the Shield and heard other apps' sound change on both. Which apps were tested was not recorded. [ESTABLISHED by ear]
-- The limiter in `DynamicsProcessing` follows RMS level, not peaks, so it cannot guarantee a peak ceiling. Its threshold is set to -10 dBFS RMS to leave room for peaks. [ESTABLISHED for AOSP, a manufacturer may differ] [Source: [AOSP DPFrequency.cpp](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libeffects/dynamicsproc/dsp/DPFrequency.cpp)]
+- The limiter in `DynamicsProcessing` follows RMS level, not peaks, so it cannot guarantee a peak ceiling. Its threshold is -10 dBFS RMS up to 100% volume to leave room for peaks. [ESTABLISHED for AOSP, a manufacturer may differ] [Source: [AOSP DPFrequency.cpp](https://android.googlesource.com/platform/frameworks/av/+/refs/heads/main/media/libeffects/dynamicsproc/dsp/DPFrequency.cpp)]
 
 ## Feature feasibility
 
@@ -94,7 +94,7 @@ Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a
 - **FR-003**: Speech lift MUST be adjustable from 0 to +12 dB around 2.5 kHz, with the default set by the preset.
 - **FR-004**: With speech lift at +12 dB, the lift itself MUST NOT change anything below 120 Hz.
 - **FR-005**: The analyzer MUST wait 3.5 s of uninterrupted lead before switching presets.
-- **FR-006**: Volume MUST run from 0% to 200% (+6.02 dB) with the limiter always on.
+- **FR-006**: Volume MUST run from 0% to 200% (+6.02 dB) with the limiter always on. The limit rises from -10 to -6 dBFS RMS between 100% and 200%. When loud sound leaves little room for the boost, the screen MUST say so.
 - **FR-007**: The interface MUST show which features are unavailable for the current source.
 - **FR-008**: Audio MUST NOT be stored or sent. The app does not request the internet permission. Notification access is used only to find the playing app, and every notification type is switched off.
 - **FR-009**: Diagnostic logging MUST be off by default. One tap exports a redacted `.txt` with system details, state and timestamped errors.

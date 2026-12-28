@@ -122,6 +122,8 @@ class ScreenTest {
         compose.onNodeWithText("Processing").assertExists()
         compose.onNodeWithContentDescription("Volume").performTouchInput { swipeRight(startX = centerX) }
         assertEquals(200, settings.value.volumePercent)
+        engine.value = engine.value.copy(boostSpent = true)
+        compose.onNodeWithText("already close to the loudest", substring = true).assertExists()
         save("cover-music")
     }
 

@@ -198,7 +198,14 @@ fun Tuning(model: ScreenModel) {
             stringResource(R.string.volume),
             stringResource(R.string.percent, settings.volumePercent),
             settings.volumePercent.toFloat(), 0f..200f, 5f,
-        ) { model.onSettings(settings.copy(volumePercent = it.toInt())) }
+        ) {
+            // A comparison plays everything equally loud, so the slider could not be heard during one.
+            model.onCompare(null)
+            model.onSettings(settings.copy(volumePercent = it.toInt()))
+        }
+        if (model.engine.boostSpent && settings.volumePercent > 100) {
+            BasicText(stringResource(R.string.boost_spent), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = Type.body)
+        }
         TuneSlider(
             stringResource(R.string.speech_lift), decibels(settings.speechLiftDb),
             settings.speechLiftDb, 0f..12f, 0.5f,

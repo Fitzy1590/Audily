@@ -38,6 +38,7 @@
     <string name="de_esser_light">Light</string>
     <string name="de_esser_on">Full</string>
     <string name="volume">Volume</string>
+    <string name="boost_spent">This sound is already close to the loudest Audily can send. Turn up the device or speaker for more.</string>
     <string name="db">%1$+.1f dB</string>
     <string name="db_zero">0 dB</string>
     <string name="percent">%1$d%%</string>

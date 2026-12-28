@@ -30,6 +30,7 @@ import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.VoiceSound
+import com.fitzy.audily.audio.dsp.boostIsSpent
 import com.fitzy.audily.audio.dsp.fairComparison
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
 import com.fitzy.audily.audio.dsp.plan
@@ -72,6 +73,8 @@ data class EngineState(
     val side: Side? = null,
     /** How much louder Audily is than the original in normal use, while comparing. */
     val louderByDb: Float? = null,
+    /** True when the sound is too loud already for the volume slider to add much. */
+    val boostSpent: Boolean = false,
 )
 
 /** Keeps the effect attached while other apps are on screen. */
@@ -268,6 +271,10 @@ class EffectService : Service() {
         }
         if (state.value.side == null) match.levelDb?.let { compareLevelDb = it }
         mutableState.update { it.copy(matchDb = gain.takeIf { canMatch }, canCompare = match.levelDb != null) }
+        match.levelDb?.let { level ->
+            val spent = store.settings.value.boostIsSpent(mix, gain, level + mix)
+            mutableState.update { it.copy(boostSpent = spent) }
+        }
         if (mix != mixDb || gain != matchDb) {
             Diagnostics.record("mix volume $mix dB, peak $peak dB, rms $rms dB, match $gain dB")
             mixDb = mix
