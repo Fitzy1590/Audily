@@ -46,7 +46,7 @@ Evidence:
 1. **80 Hz high-pass versus full 20-250 Hz bass.** A 2nd-order 80 Hz filter cuts 60 Hz by 6.2 dB and 50 Hz by 8.8 dB. The strict bass rule wins. The rumble filter sits at 30 Hz, where 50 Hz loses 0.5 dB and 60 Hz loses 0.3 dB. A narrow 50/60 Hz hum notch is an optional switch, off by default. [ESTABLISHED, calculated]
 2. **Linear-phase FIR and lookahead versus 10 ms.** They fit if the FIR is 255 taps: 2.65 ms FIR + 1.0 ms de-esser + 1.0 ms limiter + 4.0 ms block = 8.65 ms at 48 kHz. That is delay added by Audily, not total delay. Android's low-latency feature flag itself only promises 45 ms or less for output. [ESTABLISHED, calculated] [Source: [Audio latency](https://developer.android.com/ndk/guides/audio/audio-latency)]
 3. **"Zero delay".** Not possible with any lookahead. The spec uses "under 10 ms added". Audily's own player also delays video to match reported audio time.
-4. **Bit-perfect Music preset versus 48 kHz resampling and 200% volume.** Each of those changes the samples. Music bypasses Audily's processing and is labelled "Unprocessed".
+4. **Bit-perfect Music preset versus 48 kHz resampling and 200% volume.** Each of those changes the samples. Luke chose on 2026-12-28 to make music full and rich, so the Music preset adds gentle tone changes, without compression. Turning Audily off is the way to hear music untouched.
 5. **+12 dB speech lift plus 200% volume.** Together they can add 18 dB. The limiter is always on, and the default lift is at most +4.5 dB.
 6. **Compose TV 1.0.0.** `tv-material` 1.1.0 is the current stable release, so the spec uses it. [ESTABLISHED] [Source: [Compose for TV releases](https://developer.android.com/jetpack/androidx/releases/tv)]
 7. **44 dp touch targets.** Kept as the floor; 48 dp is the design size.
@@ -106,7 +106,7 @@ Luke turns Audily on, opens a video app and hears dialogue more clearly.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | TV / News | +4 dB | +3 dB | +1.5 dB | +1.5 dB | Light | Light | |
 | Movies | +3 dB | +2 dB | +3 dB | +1.5 dB | Light | Medium | Wider stereo |
-| Music | Off | Off | Off | Off | Off | Off | |
+| Music | +1 dB | +1 dB | +2 dB | +1.5 dB | Off | Off | |
 | Sports | +4 dB | +2.5 dB | +1 dB | +1 dB | Light | Medium | Mid-channel lift |
 | Gaming | +3 dB, 2-5 kHz | +1.5 dB | +2 dB | +2 dB | Off | Light | |
 | Night | +4.5 dB | +2 dB | -3 dB | 0 dB | Light | Heavy | |

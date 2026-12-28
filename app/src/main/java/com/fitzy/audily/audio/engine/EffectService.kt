@@ -169,9 +169,8 @@ class EffectService : Service() {
 
     private fun checkSound() {
         val peak = output?.peakDb() ?: return
-        val settings = store.settings.value
         val muted = audio.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 ||
-            (settings.volumePercent == 0 && !settings.unprocessed)
+            store.settings.value.volumePercent == 0
         val hearing = soundCheck.add(SystemClock.elapsedRealtime(), peak, audio.isMusicActive && !muted)
         if (hearing != state.value.hearing) Diagnostics.record("hearing $hearing")
         mutableState.update { it.copy(hearing = hearing) }

@@ -17,7 +17,6 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
 
     private var effect: DynamicsProcessing? = null
     private var applied: EffectPlan? = null
-    private var wantEnabled = false
 
     /** False when another app has the effect, or when Android's audio service has restarted. */
     val hasControl: Boolean get() = effect?.hasControl() == true
@@ -41,9 +40,9 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
             onHealth(if (control) null else EffectProblem(EffectProblem.Kind.CONTROL_LOST))
         }
         created.setEnableStatusListener { source, enabled ->
-            if (source === effect && wantEnabled && !enabled) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
+            if (source === effect && !enabled) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
         }
-        if (created.hasControl()) enable(created, !settings.unprocessed) else onHealth(EffectProblem(EffectProblem.Kind.CONTROL_LOST))
+        if (created.hasControl()) enable(created) else onHealth(EffectProblem(EffectProblem.Kind.CONTROL_LOST))
     }
 
     /** Changes the running effect without recreating it, so the sound does not drop out. */
@@ -66,7 +65,7 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
             onHealth(EffectProblem(EffectProblem.Kind.UPDATE_FAILED, e.javaClass.simpleName))
             return
         }
-        enable(current, !settings.unprocessed)
+        enable(current)
     }
 
     fun release() {
@@ -76,9 +75,8 @@ class DynamicsProcessor(private val onHealth: (EffectProblem?) -> Unit) {
         old.release()
     }
 
-    private fun enable(target: DynamicsProcessing, enabled: Boolean) {
-        wantEnabled = enabled
-        val result = target.setEnabled(enabled)
+    private fun enable(target: DynamicsProcessing) {
+        val result = target.setEnabled(true)
         onHealth(
             if (result == AudioEffect.SUCCESS) null
             else EffectProblem(EffectProblem.Kind.ENABLE_FAILED, result.toString()),

@@ -33,7 +33,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -51,7 +50,6 @@ fun TuneSlider(
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     step: Float,
-    enabled: Boolean,
     onChange: (Float) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -64,7 +62,7 @@ fun TuneSlider(
         if (next != current) change(next)
     }
 
-    val input = if (!enabled) Modifier else Modifier
+    val input = Modifier
         .onKeyEvent { event ->
             val direction = when (event.key) {
                 Key.DirectionLeft -> -1
@@ -84,16 +82,16 @@ fun TuneSlider(
                 contentDescription = label
                 stateDescription = valueLabel
                 progressBarRangeInfo = ProgressBarRangeInfo(value, range)
-                if (enabled) setProgress { set(it); true } else disabled()
+                setProgress { set(it); true }
             }
             .then(input)
             .padding(horizontal = 8.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 8.dp).clearAndSetSemantics {}, Arrangement.SpaceBetween) {
-            BasicText(label, style = Type.body.copy(color = if (enabled) Contour.text else Contour.muted))
-            BasicText(valueLabel, style = Type.metric.copy(color = if (enabled) Contour.text else Contour.muted))
+            BasicText(label, style = Type.body.copy(color = Contour.text))
+            BasicText(valueLabel, style = Type.metric)
         }
-        val touch = if (!enabled) Modifier else Modifier
+        val touch = Modifier
             .pointerInput(range) { detectTapGestures { set(valueAt(it.x, size.width, 16.dp.toPx(), range)) } }
             .pointerInput(range) {
                 detectHorizontalDragGestures { pointer, _ ->
@@ -107,10 +105,8 @@ fun TuneSlider(
             val fraction = (value - range.start) / (range.endInclusive - range.start)
             val thumb = Offset(inset + (size.width - 2 * inset) * fraction, middle)
             drawLine(Contour.line, Offset(inset, middle), Offset(size.width - inset, middle), 6.dp.toPx(), StrokeCap.Round)
-            if (enabled) {
-                drawLine(Contour.gold, Offset(inset, middle), thumb, 6.dp.toPx(), StrokeCap.Round)
-                drawCircle(Contour.text, 10.dp.toPx(), thumb)
-            }
+            drawLine(Contour.gold, Offset(inset, middle), thumb, 6.dp.toPx(), StrokeCap.Round)
+            drawCircle(Contour.text, 10.dp.toPx(), thumb)
         }
     }
 }

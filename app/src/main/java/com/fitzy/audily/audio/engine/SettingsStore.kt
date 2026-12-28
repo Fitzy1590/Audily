@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 class SettingsStore private constructor(context: Context) {
 
     // Renamed when the presets were retuned, so old slider values do not hide the new ones.
-    private val prefs = context.getSharedPreferences("settings-0.3", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("settings-0.5", Context.MODE_PRIVATE)
     private val mutable = MutableStateFlow(read())
     val settings: StateFlow<Settings> = mutable.asStateFlow()
 

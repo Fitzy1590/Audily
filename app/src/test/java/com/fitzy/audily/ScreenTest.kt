@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -106,13 +105,12 @@ class ScreenTest {
 
     @Test
     @Config(qualifiers = "w369dp-h1400dp-420dpi")
-    fun `Music turns tuning off and says so`() {
-        settings.value = Settings(Preset.MUSIC, volumePercent = 150)
+    fun `Music has working volume and tone`() {
         phone()
-        compose.onNodeWithText("Music is unprocessed").assertExists()
-        val volume = compose.onNodeWithContentDescription("Volume").fetchSemanticsNode().config
-        assertEquals("100%", volume[SemanticsProperties.StateDescription])
-        assertTrue(SemanticsActions.SetProgress !in volume)
+        compose.onNodeWithText("Music").performClick().assertIsSelected()
+        compose.onNodeWithText("Processing").assertExists()
+        compose.onNodeWithContentDescription("Volume").performTouchInput { swipeRight(startX = centerX) }
+        assertEquals(200, settings.value.volumePercent)
         save("cover-music")
     }
 

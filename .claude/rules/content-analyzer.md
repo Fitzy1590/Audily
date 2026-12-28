@@ -8,7 +8,7 @@ paths:
 - Input is `Visualizer` on session 0 for other apps (8-bit mono, needs `RECORD_AUDIO`), or the float PCM tap for Audily's own player. Read the capture size, rate and sampling rate at runtime.
 - `Visualizer` sits before `DynamicsProcessing` in the effect chain on AOSP, so it hears the original sound. Its peak and RMS readings cover about half a second, too slow to spot syllables. Use captures scaled as played.
 - Speech and music are separated by how much the level moves between captures, plus the share below 120 Hz. Add the usage and content type that Android reports. Android hides which app is playing, so there is no pinning per app.
-- Never pick Sports. While an app declares a film, never pick Music, because that turns processing off.
+- Never pick Sports. While an app declares a film, never pick Music, because a score is part of the film.
 - A new preset must win continuously for 3.5 s before it is applied. Restart the timer whenever the leading preset changes.
 - Silence holds the current preset. A manual choice always wins until the user turns auto back on.
 - Night Mode comes from the user or a schedule, never from the spectrum.

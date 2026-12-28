@@ -21,7 +21,7 @@ class EngineLogicTest {
 
     @Test
     fun `speech lift reaches its setting and never touches bass or sibilance`() {
-        for (preset in Preset.entries.filter { it != Preset.MUSIC }) {
+        for (preset in Preset.entries) {
             val bands = Settings(preset, speechLiftDb = 12f, warmthDb = 0f).eqBands()
             assertEquals(12f, gainAt(bands, preset.peakHz), 0.1f)
             for (band in bands.filter { it.upperHz <= 120f }) assertEquals(preset.shelfDb, band.gainDb)
@@ -53,6 +53,13 @@ class EngineLogicTest {
                 assertTrue("$preset at $level: body $body, presence $presence", body >= presence - 1f)
             }
         }
+    }
+
+    @Test
+    fun `Music is fuller but not compressed`() {
+        val plan = Settings(Preset.MUSIC).plan()
+        assertTrue(plan.eq.filter { it.upperHz <= 250f }.all { it.gainDb >= 2f })
+        assertTrue(plan.compressor.all { it.gainAt(-14f) == 0f })
     }
 
     @Test

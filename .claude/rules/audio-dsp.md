@@ -13,7 +13,7 @@ paths:
 - System engine: volume is the post-EQ stage, after the compressor and before the limiter. Its limiter follows RMS, so never claim a peak ceiling there.
 - Studio limiter is last. Ceiling -1 dBFS sample peak at every volume from 0% to 200% (200% is +6.02 dB).
 - Added processing delay budget is 10 ms: FIR 2.65, de-esser lookahead 1.0, limiter lookahead 1.0, one 192-frame block 4.0. Report device output latency separately.
-- Music preset bypasses every stage. Say "unprocessed", not "bit-perfect", unless the output path has been verified.
+- Music preset: gentle bass, warmth and air, no compression or de-esser. Only turning Audily off leaves sound untouched.
 - Audio thread: no allocation, locks, logging or I/O. Pass parameters by atomic swap and ramp gain changes over at least 20 ms.
 - `DynamicsProcessing` calls can throw or lose control. Check `hasControl()`, release on stop, and show the real state in the UI.
 - Every filter gets a JVM test that measures its response, delay and peak level.

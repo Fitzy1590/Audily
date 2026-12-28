@@ -8,7 +8,6 @@
     <string name="status_on">On, waiting for sound</string>
     <string name="status_on_unchecked">On, sound not checked</string>
     <string name="status_processing">Processing</string>
-    <string name="status_unprocessed">Music is unprocessed</string>
     <string name="status_problem">Not processing: %1$s</string>
     <string name="problem_create">this device refused the effect (%1$s)</string>
     <string name="problem_enable">this device would not turn the effect on (code %1$s)</string>
@@ -30,7 +29,6 @@
     <string name="curve_caption">Tone only. Compression and volume aren\'t drawn.</string>
     <string name="curve_movies">Wider stereo can\'t be added to other apps\' sound.</string>
     <string name="curve_sports">Commentary can\'t be separated in other apps\' sound.</string>
-    <string name="curve_music">Tuning and volume are off for Music.</string>
     <string name="curve_description">Tone curve. Speech %1$s</string>
 
     <string name="speech_lift">Speech lift</string>

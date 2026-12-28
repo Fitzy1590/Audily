@@ -76,7 +76,7 @@ class ContentAudioAnalyzer {
             hint == ContentHint.GAME -> Preset.GAMING
             hint == ContentHint.SPEECH -> Preset.TV_NEWS
             movementDb >= 5f && bassShare < 0.4f -> Preset.TV_NEWS
-            // A film score is still part of the film, so never switch processing off for it.
+            // A film score is still part of the film, so keep the film preset through it.
             hint == ContentHint.MOVIE -> Preset.MOVIES
             movementDb < 4f || bassShare >= 0.4f -> Preset.MUSIC
             else -> null

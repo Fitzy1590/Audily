@@ -28,7 +28,7 @@ enum class Preset(
 ) {
     TV_NEWS(4f, 3f, 1.5f, 1.5f, DeEsser.LIGHT, Compression.LIGHT),
     MOVIES(3f, 2f, 3f, 1.5f, DeEsser.LIGHT, Compression.MEDIUM),
-    MUSIC(0f, 0f, 0f, 0f, DeEsser.OFF, Compression.OFF),
+    MUSIC(1f, 1f, 2f, 1.5f, DeEsser.OFF, Compression.OFF),
     SPORTS(4f, 2.5f, 1f, 1f, DeEsser.LIGHT, Compression.MEDIUM),
     GAMING(3f, 1.5f, 2f, 2f, DeEsser.OFF, Compression.LIGHT, liftFromHz = 2_000f),
     NIGHT(4.5f, 2f, -3f, 0f, DeEsser.LIGHT, Compression.HEAVY),
@@ -48,8 +48,5 @@ data class Settings(
     /** Audily picks the preset. Any choice the user makes about tone turns this off. */
     val auto: Boolean = false,
 ) {
-    /** Music leaves the sound alone, volume included. */
-    val unprocessed get() = preset == Preset.MUSIC
-
     fun with(preset: Preset, auto: Boolean = false) = Settings(preset, volumePercent = volumePercent, auto = auto)
 }
