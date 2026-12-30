@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Audily and Torio: engine vote</title>
+<style>
+body{margin:0;background:#0F172A;color:#F1F5F9;font:16px/1.5 Inter,system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:24px 16px 48px}
+h1{font:600 24px/1.25 Outfit,Inter,system-ui,sans-serif;margin:0 0 8px}
+h2{font:600 18px Outfit,Inter,system-ui,sans-serif;margin:32px 0 8px}
+p{margin:8px 0}.muted{color:#A8B3C7}
+label{display:block;border:1px solid #334155;border-radius:16px;padding:16px;margin:8px 0;min-height:48px;cursor:pointer}
+label:has(input:checked){border-color:#00F2FE}
+label:focus-within{outline:2px solid #00F2FE;outline-offset:2px}
+label b{display:inline}.tag{color:#10B981;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 4px;border-bottom:1px solid #334155}
+td+td,th+th{text-align:right;font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.warn{color:#F59E0B}
+output{display:block;margin-top:16px;padding:16px;border-radius:16px;background:#1E293B;min-height:24px}
+</style></head><body><main>
+<h1>Should Audily and Torio get a Rust engine?</h1>
+<p>Not Audily. It never handles sound samples: Android's own equalizer does the work, and no app code, Rust or Kotlin, can take its place for other apps.</p>
+<p class="muted">Torio is undecided because its code has not been seen.</p>
+<h2>Your vote</h2>
+<label><input type="radio" name="v" value="B: keep Audily in Kotlin, audit Torio before deciding" checked> <b>B. Keep Audily as it is</b> <span class="tag">Recommended</span><br>Kotlin and Android's effects. Decide Torio after its code is read. No added delay, nothing new to break.</label>
+<label><input type="radio" name="v" value="C: build a Rust core for Torio only"> <b>C. Rust for Torio only</b><br>Time stretch and noise removal in Rust inside Media3. Start before testing what Media3 already does.</label>
+<label><input type="radio" name="v" value="A: full hybrid Rust core for both apps"> <b>A. Full Rust core for both</b><br>Your brief's option. <span class="warn">For Audily it needs its own player, and would not change the sound of other apps.</span></label>
+<output id="o" aria-live="polite"></output>
+<h2>Benchmark</h2>
+<p class="muted">Time to process 4 ms of audio, in microseconds, on a cloud server (not a phone).</p>
+<table><tr><th>Case</th><th>Typical</th><th>Worst 0.1%</th></tr>
+<tr><td>Rust, tuned</td><td>16</td><td>34</td></tr>
+<tr><td>Kotlin, tuned</td><td>54</td><td>85</td></tr>
+<tr><td>Rust, busy memory</td><td>16</td><td>38</td></tr>
+<tr><td>Kotlin, busy memory</td><td>54</td><td class="warn">14000</td></tr></table>
+<p>Both are fast enough in calm conditions. Rust only pulls ahead when heavy memory clean-up interrupts Kotlin, which matters for an app that processes its own audio.</p>
+<h2>Claims checked</h2>
+<p><b>Under 5 ms:</b> that is compute time, not delay you hear.<br><b>4x faster:</b> about 3x here, unknown on your phone.<br><b>No stutter, no distortion at 3.5x:</b> cannot be guaranteed.</p>
+</main><script>
+const o=document.getElementById('o'),say=()=>o.textContent='Reply in the thread with: '+document.querySelector('input:checked').value;
+document.querySelectorAll('input').forEach(i=>i.addEventListener('change',say));say();
+</script></body></html>
