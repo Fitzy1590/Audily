@@ -1,6 +1,6 @@
 # Feature progress
 
-Updated 2026-12-28.
+Updated 2026-12-30.
 
 ## Phase 1: architecture
 
@@ -19,20 +19,22 @@ Updated 2026-12-28.
 - [x] Probe result on Nvidia Shield TV 2019: other apps' sound changed
 - [x] System engine, service and status. Not yet heard on a device
 - [x] Fold and TV interface. Not yet seen on a device
-- [ ] Tune the preset values by ear. Version 0.7 made no real difference at equal loudness; 0.8 sounded thin and unnatural; 0.9 offers three voice sounds to choose from
+- [ ] Tune the preset values by ear. Version 0.7 made no real difference at equal loudness; 0.8 sounded thin and unnatural; 0.9 offers three voice sounds to choose from; on 2026-12-29 Luke called the sound much clearer; 0.11 adds deep bass to Sports and Music
 - [x] Content analyzer and automatic presets. Not yet tried on a device
 - [x] Playing app, a sound per app, and the quick panel. Not yet tried on a device
-- [x] Compression that follows the device volume. Not yet heard on a device
+- [x] Engine with no added delay (0.11): 0 samples in Android's own code, against 5 to 9 ms before. Not yet heard or measured on a device
 - [x] Loudness matching between apps. Not yet heard on a device
 - [x] Comparison with the original at equal loudness. Not yet heard on a device
 - Dropped by Luke: studio engine and player
 
 ## Open risks
 
-- Equal loudness is estimated, usually within 1.6 dB and at most 1.9 dB out in simulation. Judge presets by tone, not by a small level difference.
+- Equal loudness is estimated, usually within 1.4 dB and at most 2.2 dB out against Android's own code. Judge presets by tone, not by a small level difference.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.
 - Session 0 effects are deprecated, so a system update could remove them.
-- The system limiter follows RMS and its limit rises above 100% volume, so loud peaks can clip there. On loud sound 200% adds about 3 dB, not 6.
+- On sound that is already loud, 200% adds 1 to 2 dB, not 6, and deep bass can distort slightly.
+- Luke heard voices slightly out of sync on the Shield with 0.10. Its 5 to 9 ms may not be the whole cause.
+- A manufacturer may replace Android's effects, so delay and tone on each device are unproven. Diagnostics name the effects in use.
 - Luke's Shield has no screen for notification access, so a computer with adb is needed.
 - Some video apps may pause when the quick panel opens over them.
 - Shield passthrough audio may skip Audily entirely.

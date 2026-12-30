@@ -3,7 +3,7 @@ package com.fitzy.audily
 import android.app.Application
 import android.content.Intent
 import android.media.audiofx.AudioEffect
-import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.Equalizer
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -45,16 +45,25 @@ open class ControlledEffect : ShadowAudioEffect() {
     }
 }
 
-@Implements(DynamicsProcessing::class)
-class ControlledDynamics : ControlledEffect() {
-    /** The only value that DynamicsProcessing reads back is its channel count. */
-    override fun getDefaultParameter(parameter: ByteBuffer): Optional<ByteBuffer> =
-        Optional.of(ByteBuffer.allocate(4).order(ByteOrder.nativeOrder()).putInt(2).apply { flip() })
+/** The parts of Android's five-band equalizer that Audily reads back. */
+@Implements(Equalizer::class)
+class ControlledEqualizer : ControlledEffect() {
+    override fun getDefaultParameter(parameter: ByteBuffer): Optional<ByteBuffer> {
+        val request = parameter.duplicate().order(ByteOrder.nativeOrder()).apply { rewind() }
+        val reply = ByteBuffer.allocate(4).order(ByteOrder.nativeOrder())
+        when (request.getInt()) {
+            Equalizer.PARAM_NUM_BANDS -> reply.putShort(5)
+            Equalizer.PARAM_LEVEL_RANGE -> reply.putShort(-1500).putShort(1500)
+            Equalizer.PARAM_CENTER_FREQ -> reply.putInt(listOf(60, 230, 910, 3_600, 14_000)[request.getInt()] * 1_000)
+            else -> reply.putShort(0)
+        }
+        return Optional.of(reply.apply { flip() })
+    }
 }
 
 /** Runs on simulated audio, so it proves the service logic and not that any device applies the effect. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30, 36], shadows = [ControlledEffect::class, ControlledDynamics::class])
+@Config(sdk = [30, 36], shadows = [ControlledEffect::class, ControlledEqualizer::class])
 class EffectServiceTest {
 
     private val app: Application = RuntimeEnvironment.getApplication()

@@ -124,7 +124,6 @@ fun CurveCard(model: ScreenModel, curveHeight: Dp) {
     ) {
         GainCurve(
             bands = { settings.eqBands() },
-            peakHz = { settings.preset.peakHz },
             peakLabel = { lift.takeIf { settings.speechLiftDb > 0f } },
             active = { model.engine.on && model.engine.problem == null },
             modifier = Modifier.fillMaxWidth().height(curveHeight).semantics { contentDescription = description },
@@ -208,7 +207,7 @@ fun Tuning(model: ScreenModel) {
         }
         TuneSlider(
             stringResource(R.string.speech_lift), decibels(settings.speechLiftDb),
-            settings.speechLiftDb, 0f..12f, 0.5f,
+            settings.speechLiftDb, 0f..12f, 1f,
         ) { model.onSettings(settings.copy(speechLiftDb = it, auto = false)) }
         TuneSlider(
             stringResource(R.string.warmth), decibels(settings.warmthDb),

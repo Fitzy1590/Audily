@@ -1,16 +1,18 @@
 package com.fitzy.audily
 
 import android.content.pm.ApplicationInfo
-import com.fitzy.audily.audio.dsp.CompressorBand
 import com.fitzy.audily.audio.dsp.DeEsser
+import com.fitzy.audily.audio.dsp.PEAK_HZ
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.VoiceSound
 import com.fitzy.audily.audio.dsp.boostIsSpent
 import com.fitzy.audily.audio.dsp.eqBands
 import com.fitzy.audily.audio.dsp.fairComparison
+import com.fitzy.audily.audio.dsp.headroomDb
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
 import com.fitzy.audily.audio.dsp.plan
+import com.fitzy.audily.audio.dsp.responseDb
 import com.fitzy.audily.audio.dsp.volumeDb
 import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EngineState
@@ -19,7 +21,6 @@ import com.fitzy.audily.audio.engine.LoudnessMatch
 import com.fitzy.audily.audio.engine.MixVolume
 import com.fitzy.audily.audio.engine.SoundCheck
 import com.fitzy.audily.audio.engine.usualPreset
-import com.fitzy.audily.ui.gainAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,49 +29,52 @@ import org.junit.Test
 class EngineLogicTest {
 
     @Test
-    fun `speech lift reaches its setting and never touches bass or sibilance`() {
+    fun `speech lift is strongest at its peak and leaves bass and the top end alone`() {
         for (preset in Preset.entries) {
-            val bands = Settings(preset, speechLiftDb = 12f, warmthDb = 0f).eqBands()
-            assertEquals(12f, gainAt(bands, preset.peakHz), 0.1f)
-            for (band in bands.filter { it.upperHz <= 120f }) assertEquals(preset.shelfDb, band.gainDb)
-            assertEquals(0f, bands.single { it.upperHz == 8_000f }.gainDb)
+            fun at(hz: Float) = responseDb(Settings(preset, speechLiftDb = 12f).eqBands(), hz) -
+                responseDb(Settings(preset, speechLiftDb = 0f).eqBands(), hz)
+            assertEquals(12f, at(PEAK_HZ), 1.5f)
+            assertEquals(0f, at(60f), 0.5f)
+            assertTrue(at(10_000f) < 4f)
         }
     }
 
     @Test
-    fun `only Night lowers bass`() {
-        for (preset in Preset.entries) {
-            val lowest = Settings(preset).eqBands().filter { it.upperHz <= 250f }.minOf { it.gainDb }
-            assertEquals(preset == Preset.NIGHT, lowest < 0f)
-        }
+    fun `only Night lowers bass, and Sports and Music have the most`() {
+        val bass = Preset.entries.associateWith { responseDb(Settings(it).eqBands(), 45f) }
+        assertEquals(listOf(Preset.NIGHT), bass.filterValues { it < 0f }.keys.toList())
+        assertTrue(bass.getValue(Preset.SPORTS) > bass.getValue(Preset.TV_NEWS))
+        fun overVoice(preset: Preset) = bass.getValue(preset) - responseDb(Settings(preset).eqBands(), 1_000f)
+        assertEquals(Preset.MUSIC, Preset.entries.maxBy(::overVoice))
     }
 
-    /** Gain on a steady band at [levelDb], using the formula in Android's DPFrequency.cpp. */
-    private fun CompressorBand.gainAt(levelDb: Float) =
-        makeupDb - maxOf(0f, levelDb - thresholdDb) * (1 - 1 / ratio)
-
-    /**
-     * Luke heard version 0.8 as thin: it lifted 1 to 4 kHz far above the body of the voice. Compression
-     * treats everything from 250 Hz to 5 kHz alike, so the EQ alone decides that balance.
-     */
+    /** Luke heard version 0.8 as thin: it lifted 1 to 4 kHz far above the body of the voice. */
     @Test
     fun `no voice sound is thin`() {
-        for (preset in Preset.entries.filter { it != Preset.MUSIC && it != Preset.GAMING }) for (voice in VoiceSound.entries) {
-            val eq = Settings(preset, voice.speechLiftDb, voice.warmthDb).eqBands()
-            fun at(hz: Float) = eq.single { it.upperHz == hz }.gainDb
-            val top = eq.filter { it.upperHz in 1_250f..5_000f }.maxOf { it.gainDb }
-            assertTrue("$preset $voice", top - at(400f) <= 3f)
-            assertTrue("$preset $voice", top - at(630f) <= 3f)
+        for (preset in Preset.entries.filter { it != Preset.GAMING }) for (voice in VoiceSound.entries) {
+            val warmth = if (preset == Preset.MUSIC) preset.warmthDb else voice.warmthDb
+            val lift = if (preset == Preset.MUSIC) preset.speechLiftDb else voice.speechLiftDb
+            val eq = Settings(preset, lift, warmth).eqBands()
+            val top = listOf(1_250f, 2_500f, 3_600f, 5_000f).maxOf { responseDb(eq, it) }
+            for (hz in listOf(200f, 320f, 500f)) assertTrue("$preset $voice $hz", top - responseDb(eq, hz) <= 3f)
         }
         assertEquals(VoiceSound.BALANCED.speechLiftDb, Preset.TV_NEWS.speechLiftDb)
         assertEquals(VoiceSound.BALANCED.warmthDb, Preset.TV_NEWS.warmthDb)
     }
 
+    /** Measured by running EffectBundle.cpp, the code behind Android's equalizer. */
     @Test
-    fun `Music is fuller but not compressed`() {
-        val plan = Settings(Preset.MUSIC).plan()
-        assertTrue(plan.eq.filter { it.upperHz <= 250f }.all { it.gainDb >= 2f })
-        assertTrue(plan.compressor.all { it.gainAt(-14f) == 0f })
+    fun `the equalizer model agrees with Android's own code`() {
+        fun eq(vararg gains: Int) = Settings().eqBands().mapIndexed { i, band -> band.copy(gainDb = gains[i].toFloat()) }
+        val lift = eq(0, 0, 0, 6, 0)
+        for ((hz, db) in listOf(1_500f to 2.2f, 2_500f to 4.7f, 3_600f to 6f, 7_000f to 2.9f)) {
+            assertEquals(db, responseDb(lift, hz), 0.2f)
+        }
+        assertEquals(6f, headroomDb(eq(6, 0, 0, 0, 0)), 0.01f)
+        assertEquals(7f, headroomDb(eq(0, 6, 0, 0, 0)))
+        assertEquals(11f, headroomDb(eq(4, 5, 3, 4, -1)))
+        assertEquals(12f, headroomDb(eq(6, 6, 3, 4, -1)))
+        assertEquals(9f, headroomDb(eq(6, 3, 1, 1, 2)))
     }
 
     @Test
@@ -81,16 +85,12 @@ class EngineLogicTest {
     }
 
     @Test
-    fun `de-esser only compresses 5 to 8 kHz harder and never boosts it`() {
+    fun `softening S sounds only lowers the top end`() {
         for (preset in Preset.entries) {
-            val bands = Settings(preset, deEsser = DeEsser.ON).plan().compressor
-            val without = Settings(preset, deEsser = DeEsser.OFF).plan().compressor
-            bands.zip(without).forEach { (with, plain) ->
-                if (with.upperHz != 8_000f) assertEquals(plain, with)
-                assertTrue(with.ratio >= plain.ratio && with.thresholdDb <= plain.thresholdDb)
-                assertEquals(plain.makeupDb, with.makeupDb)
-            }
-            assertTrue(bands[2].ratio > without[2].ratio)
+            val soft = Settings(preset, deEsser = DeEsser.ON).eqBands()
+            val plain = Settings(preset, deEsser = DeEsser.OFF).eqBands()
+            assertEquals(plain.dropLast(1), soft.dropLast(1))
+            assertEquals(plain.last().gainDb - 3f, soft.last().gainDb)
         }
     }
 
@@ -121,15 +121,6 @@ class EngineLogicTest {
         Diagnostics.record("after")
         assertTrue("after" in Diagnostics.report("1", EngineState(), Settings()))
         Diagnostics.on = false
-    }
-
-    @Test
-    fun `speech is evened out as much at low volume as at full volume`() {
-        for (preset in Preset.entries) {
-            val full = Settings(preset).plan().compressor
-            val quiet = Settings(preset).plan(mixDb = -20f).compressor
-            full.zip(quiet).forEach { (a, b) -> assertEquals(a.gainAt(-14f), b.gainAt(-34f), 0.01f) }
-        }
     }
 
     @Test
@@ -178,11 +169,12 @@ class EngineLogicTest {
     }
 
     @Test
-    fun `matched sound is compressed as if the app had been that loud`() {
+    fun `volume and matching only move the gain after the equalizer`() {
         val plain = Settings(Preset.MOVIES).plan()
-        val matched = Settings(Preset.MOVIES).plan(matchDb = 6f)
-        assertEquals(plain.volumeDb + 6f, matched.volumeDb)
-        plain.compressor.zip(matched.compressor).forEach { (a, b) -> assertEquals(a.gainAt(-14f), b.gainAt(-20f), 0.01f) }
+        val moved = Settings(Preset.MOVIES, volumePercent = 200).plan(matchDb = 3f)
+        assertEquals(plain.eq, moved.eq)
+        assertEquals(plain.gainDb + 9.02f, moved.gainDb, 0.01f)
+        assertTrue(Settings(volumePercent = 0).plan().gainDb < -80f)
     }
 
     @Test
@@ -191,16 +183,16 @@ class EngineLogicTest {
         assertEquals(Settings(Preset.MUSIC, volumePercent = 150, matchLoudness = false), next)
     }
 
-    /** Averages over seven recordings from a simulation of Android's effect, at -27, -20 and -14 dB. */
+    /** Averages over seven recordings run through Android's own effect code, at -27, -20 and -14 dB. */
     @Test
-    fun `estimated loudness agrees with the simulation`() {
+    fun `estimated loudness agrees with Android's own code`() {
         val simulated = mapOf(
-            Preset.TV_NEWS to listOf(5.1f, 3f, 0f),
-            Preset.MOVIES to listOf(5.5f, 3.4f, 0.1f),
-            Preset.MUSIC to listOf(1.8f, 1.6f, -0.2f),
-            Preset.SPORTS to listOf(4.8f, 2.8f, -0.1f),
-            Preset.GAMING to listOf(3.7f, 1.8f, -0.7f),
-            Preset.NIGHT to listOf(3.9f, 0.8f, -1.9f),
+            Preset.TV_NEWS to listOf(2.2f, 1.5f, -0.7f),
+            Preset.MOVIES to listOf(2.3f, 1.5f, -0.8f),
+            Preset.MUSIC to listOf(2.3f, 1.6f, -0.7f),
+            Preset.SPORTS to listOf(2.3f, 1.6f, -0.7f),
+            Preset.GAMING to listOf(2.3f, 1.6f, -0.6f),
+            Preset.NIGHT to listOf(4.7f, 3.2f, 0.3f),
         )
         for ((preset, expected) in simulated) {
             listOf(-27f, -20f, -14f).zip(expected).forEach { (level, change) ->
@@ -211,10 +203,10 @@ class EngineLogicTest {
 
     @Test
     fun `both sides of a comparison are equally loud and neither is raised`() {
-        for (preset in Preset.entries) for (level in listOf(-35f, -27f, -20f)) {
-            val fair = Settings(preset, volumePercent = 200).fairComparison(mixDb = 0f, levelDb = level)
-            assertEquals(fair.original.loudnessChangeDb(level), fair.audily.loudnessChangeDb(level), 0.7f)
-            assertTrue(fair.original.volumeDb <= 0f && fair.audily.volumeDb <= 0f)
+        for (preset in Preset.entries) for (level in listOf(-35f, -27f, -20f, -12f)) {
+            val fair = Settings(preset, volumePercent = 200).fairComparison(level)
+            assertEquals(fair.original.loudnessChangeDb(level), fair.audily.loudnessChangeDb(level), 0.2f)
+            assertTrue(fair.original.gainDb <= 0f && fair.audily.gainDb <= Settings(preset).plan().gainDb)
         }
     }
 
@@ -222,11 +214,10 @@ class EngineLogicTest {
     fun `raising the volume is heard on loud sound too, and says when little room is left`() {
         fun gained(level: Float) = Settings(volumePercent = 200).plan().loudnessChangeDb(level) -
             Settings().plan().loudnessChangeDb(level)
-        assertTrue("${gained(-27f)}", gained(-27f) > 5f)
-        assertTrue("${gained(-14f)}", gained(-14f) > 2.5f)
-        assertEquals(-10f, Settings().plan().limiterDb)
-        assertTrue(Settings(volumePercent = 200).boostIsSpent(0f, 0f, -11f))
-        assertFalse(Settings(volumePercent = 200).boostIsSpent(0f, 0f, -27f))
-        assertFalse(Settings().boostIsSpent(0f, 0f, -11f))
+        assertTrue("${gained(-27f)}", gained(-27f) > 4.5f)
+        assertTrue("${gained(-14f)}", gained(-14f) > 1f)
+        assertTrue(Settings(volumePercent = 200).boostIsSpent(0f, -11f))
+        assertFalse(Settings(volumePercent = 200).boostIsSpent(0f, -27f))
+        assertFalse(Settings().boostIsSpent(0f, -11f))
     }
 }

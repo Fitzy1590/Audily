@@ -13,47 +13,23 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.fitzy.audily.audio.dsp.Band
+import com.fitzy.audily.audio.dsp.PEAK_HZ
+import com.fitzy.audily.audio.dsp.responseDb
 import com.fitzy.audily.ui.theme.Contour
 import com.fitzy.audily.ui.theme.Type
 import kotlin.math.ln
 import kotlin.math.pow
-import kotlin.math.sqrt
 
 private const val MIN_HZ = 20f
 private const val MAX_HZ = 20_000f
 private const val TOP_DB = 18f
 private const val BOTTOM_DB = -5f
 private const val STEPS = 160
-private val labels = listOf(60f to "60 Hz", 250f to "250", 2_500f to "2.5 kHz", 12_000f to "12")
-
-/** Gain at [hz], as a smooth curve through the band centres that never overshoots them. */
-internal fun gainAt(bands: List<Band>, hz: Float): Float {
-    if (bands.isEmpty()) return 0f
-    var lower = MIN_HZ
-    val x = bands.map { band -> ln(sqrt(lower * band.upperHz)).also { lower = band.upperHz } }
-    val y = bands.map { it.gainDb }
-    val at = ln(hz)
-    val next = x.indexOfFirst { it >= at }
-    if (next == 0) return y.first()
-    if (next == -1) return y.last()
-
-    fun rise(i: Int) = (y[i + 1] - y[i]) / (x[i + 1] - x[i])
-    // Flat at peaks and ends, otherwise the harmonic mean of the slopes on each side.
-    fun slope(i: Int): Float {
-        if (i == 0 || i == x.lastIndex || rise(i - 1) * rise(i) <= 0f) return 0f
-        return 2 / (1 / rise(i - 1) + 1 / rise(i))
-    }
-    val i = next - 1
-    val width = x[next] - x[i]
-    val t = (at - x[i]) / width
-    val s = 1 - t
-    return y[i] * (1 + 2 * t) * s * s + slope(i) * width * t * s * s +
-        y[next] * t * t * (3 - 2 * t) - slope(next) * width * t * t * s
-}
+private val labels = listOf(60f to "60 Hz", 250f to "250", 3_600f to "3.6 kHz", 12_000f to "12")
 
 /** [bands] and [peakLabel] are read while drawing, so moving a slider redraws without recomposing. */
 @Composable
-fun GainCurve(bands: () -> List<Band>, peakHz: () -> Float, peakLabel: () -> String?, active: () -> Boolean, modifier: Modifier) {
+fun GainCurve(bands: () -> List<Band>, peakLabel: () -> String?, active: () -> Boolean, modifier: Modifier) {
     val measurer = rememberTextMeasurer()
     val axis = remember { Type.metric.copy(color = Contour.muted, fontSize = Type.metric.fontSize * 0.8f) }
     Canvas(modifier) {
@@ -69,7 +45,7 @@ fun GainCurve(bands: () -> List<Band>, peakHz: () -> Float, peakLabel: () -> Str
         val path = Path()
         for (i in 0..STEPS) {
             val hz = MIN_HZ * (MAX_HZ / MIN_HZ).pow(i / STEPS.toFloat())
-            val point = Offset(x(hz), y(gainAt(shown, hz)))
+            val point = Offset(x(hz), y(responseDb(shown, hz)))
             if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
         }
         val fill = Path().apply {
@@ -82,7 +58,7 @@ fun GainCurve(bands: () -> List<Band>, peakHz: () -> Float, peakLabel: () -> Str
         drawPath(path, color, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
 
         peakLabel()?.let { label ->
-            val point = Offset(x(peakHz()), y(gainAt(shown, peakHz())))
+            val point = Offset(x(PEAK_HZ), y(responseDb(shown, PEAK_HZ)))
             drawCircle(Contour.surface, 7.dp.toPx(), point)
             drawCircle(color, 7.dp.toPx(), point, style = Stroke(3.dp.toPx()))
             val text = measurer.measure(label, Type.metric)

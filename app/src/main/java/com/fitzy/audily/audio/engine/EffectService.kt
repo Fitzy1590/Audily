@@ -24,7 +24,7 @@ import com.fitzy.audily.QuickActivity
 import com.fitzy.audily.R
 import com.fitzy.audily.audio.analyzer.ContentAudioAnalyzer
 import com.fitzy.audily.audio.analyzer.ContentHint
-import com.fitzy.audily.audio.dsp.DynamicsProcessor
+import com.fitzy.audily.audio.dsp.SoundEffects
 import com.fitzy.audily.audio.dsp.EffectPlan
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
@@ -84,7 +84,7 @@ class EffectService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val audio by lazy { getSystemService(AudioManager::class.java) }
     private val store by lazy { SettingsStore.get(this) }
-    private val processor = DynamicsProcessor(::onHealth)
+    private val processor = SoundEffects(::onHealth)
     private var retried = false
     private var output: OutputLevel? = null
     private var soundCheck = SoundCheck()
@@ -97,10 +97,10 @@ class EffectService : Service() {
 
     private val reattach = Runnable {
         Diagnostics.record("reattach")
-        processor.attach(plan())
         output?.release()
         output = null
         openLevel()
+        attach()
     }
 
     private val poll = object : Runnable {
@@ -162,7 +162,8 @@ class EffectService : Service() {
         if (!state.value.on) {
             Diagnostics.record("on")
             mutableState.value = EngineState(on = true)
-            processor.attach(plan())
+            openLevel()
+            attach()
             scope.launch {
                 store.settings.drop(1).collect { settings ->
                     processor.update(plan())
@@ -178,8 +179,9 @@ class EffectService : Service() {
             audio.registerAudioDeviceCallback(outputs, handler)
             handler.post(poll)
             handler.post(analyze)
+        } else if (openLevel()) {
+            attach()
         }
-        openLevel()
         return START_STICKY
     }
 
@@ -197,9 +199,9 @@ class EffectService : Service() {
     private fun plan(): EffectPlan {
         val side = state.value.side
         val settings = store.settings.value.let { if (side == null) it else it.on(side) }
-        if (side == null) return settings.plan(mixDb, matchDb)
-        val fair = settings.fairComparison(mixDb, compareLevelDb + mixDb)
-        val normal = settings.plan(mixDb, matchDb).loudnessChangeDb(compareLevelDb + mixDb)
+        if (side == null) return settings.plan(matchDb)
+        val fair = settings.fairComparison(compareLevelDb + mixDb)
+        val normal = settings.plan(matchDb).loudnessChangeDb(compareLevelDb + mixDb)
         mutableState.update { it.copy(louderByDb = normal) }
         return if (side == Side.ORIGINAL) fair.original else fair.audily
     }
@@ -218,13 +220,23 @@ class EffectService : Service() {
         }
     }
 
-    private fun openLevel() {
-        if (output != null) return
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+    private fun attach() {
+        processor.attach(plan())
+        if (Diagnostics.on) Diagnostics.record("effects ${processor.describe()}")
+    }
+
+    /**
+     * Returns true when it has just started to listen. Android runs these effects in the order they were
+     * created, so the sound effects must then be attached again, or this would hear the changed sound.
+     */
+    private fun openLevel(): Boolean {
+        if (output != null) return false
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
         output = OutputLevel.open()
         soundCheck = SoundCheck()
         mixVolume = MixVolume()
         mutableState.update { it.copy(hearing = if (output == null) Hearing.UNAVAILABLE else Hearing.QUIET) }
+        return output != null
     }
 
     /** What Auto should use for the playing app, or null to go by the sound. */
@@ -272,7 +284,7 @@ class EffectService : Service() {
         if (state.value.side == null) match.levelDb?.let { compareLevelDb = it }
         mutableState.update { it.copy(matchDb = gain.takeIf { canMatch }, canCompare = match.levelDb != null) }
         match.levelDb?.let { level ->
-            val spent = store.settings.value.boostIsSpent(mix, gain, level + mix)
+            val spent = store.settings.value.boostIsSpent(gain, level + mix)
             mutableState.update { it.copy(boostSpent = spent) }
         }
         if (mix != mixDb || gain != matchDb) {
