@@ -6,7 +6,7 @@ paths:
 # Audio DSP rules
 
 - `SoundEffects` controls `Equalizer`, then `LoudnessEnhancer`, on session 0 and never sees samples. There is no player and no sample processing.
-- Luke wants no added delay. Never bring back `DynamicsProcessing` (5 to 9 ms) or `BassBoost` (cuts below 60 Hz).
+- Luke wants no added delay. `DynamicsProcessing` is only the opt-in "Delay sound", off by default. Never use it for tone, and never use `BassBoost` (cuts below 60 Hz).
 - Softening S sounds only cuts the top band. No flanging, no strong boost in 5 to 8 kHz and no high-pass filter.
 - `Equalizer` lowers everything to make room for boosts (`headroomDb`). `LoudnessEnhancer` puts that back and carries volume and matching, and holds peaks above about -8 dBFS.
 - Music preset: deep bass, a little warmth and air. Sports also keeps deep bass. Only turning Audily off leaves sound untouched.

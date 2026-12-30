@@ -56,6 +56,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".SyncActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
+            android:exported="false" />
+
         <service
             android:name=".audio.engine.QuickTile"
             android:exported="true"

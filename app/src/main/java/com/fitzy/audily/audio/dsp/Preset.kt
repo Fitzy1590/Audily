@@ -32,6 +32,14 @@ enum class VoiceSound(val speechLiftDb: Float, val warmthDb: Float) {
     CLEAR(6f, 4f),
 }
 
+/**
+ * How long to hold back sound that arrives before the picture. Android's `DynamicsProcessing` works on
+ * blocks of [frameMs], which makes sound about [aboutMs] late in Android's own code and changes nothing else.
+ */
+enum class SoundDelay(val frameMs: Float, val aboutMs: Int) {
+    NONE(0f, 0), SHORTEST(5f, 4), SHORT(10f, 10), MIDDLE(20f, 20), LONG(40f, 40), LONGEST(80f, 85),
+}
+
 /** What the user has chosen. Choosing a preset resets the tuning to that preset's values. */
 data class Settings(
     val preset: Preset = Preset.TV_NEWS,
@@ -42,13 +50,15 @@ data class Settings(
     /** Audily picks the preset. Any choice the user makes about tone turns this off. */
     val auto: Boolean = false,
     val matchLoudness: Boolean = true,
+    /** Belongs to the TV and speaker, not to the sound, so presets never change it. */
+    val delay: SoundDelay = SoundDelay.NONE,
 ) {
     fun with(preset: Preset, auto: Boolean = false) = withTone(Settings(preset), auto)
 
     /** Takes the sound of [other] and keeps what is not part of it. */
     fun withTone(other: Settings, auto: Boolean) =
-        other.copy(volumePercent = volumePercent, auto = auto, matchLoudness = matchLoudness)
+        other.copy(volumePercent = volumePercent, auto = auto, matchLoudness = matchLoudness, delay = delay)
 
     /** Only what shapes the sound, for comparing and remembering. */
-    fun tone() = copy(volumePercent = 100, auto = false, matchLoudness = true)
+    fun tone() = copy(volumePercent = 100, auto = false, matchLoudness = true, delay = SoundDelay.NONE)
 }

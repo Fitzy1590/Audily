@@ -3,10 +3,13 @@ package com.fitzy.audily
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -30,11 +33,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.SoundDelay
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
 import com.fitzy.audily.audio.engine.PlayingApp
 import com.fitzy.audily.ui.QuickPanel
 import com.fitzy.audily.ui.ScreenModel
+import com.fitzy.audily.ui.SyncScreen
 import com.fitzy.audily.ui.mobile.MobileScreen
 import com.fitzy.audily.ui.mobile.phonePill
 import com.fitzy.audily.ui.tv.TvScreen
@@ -193,12 +198,11 @@ class ScreenTest {
         save("tv-auto")
         press(Key.DirectionLeft)
         compose.onNodeWithText("Turn off").assertIsFocused()
-        repeat(4) { press(Key.DirectionDown) }
+        repeat(5) { press(Key.DirectionDown) }
         compose.onNodeWithText("Export diagnostics").assertIsFocused()
         save("tv-extras")
         message.value = compose.activity.getString(R.string.app_access_missing)
-        press(Key.DirectionUp)
-        press(Key.DirectionUp)
+        repeat(3) { press(Key.DirectionUp) }
         compose.onNodeWithText("Let Audily see which app is playing").assertIsFocused()
         compose.onNodeWithText("allow_listener", substring = true).assertIsDisplayed()
         save("tv-message")
@@ -241,6 +245,35 @@ class ScreenTest {
         repeat(2) { press(Key.DirectionDown) }
         press(Key.DirectionCenter)
         assertEquals(settings.value.preset, pinned.value?.preset)
+    }
+
+    private fun sync(tv: Boolean) = compose.setContent {
+        SyncScreen(
+            engine.value.on, settings.value, tv, if (tv) tvPill else phonePill, PaddingValues(if (tv) 27.dp else 16.dp),
+            { engine.value = EngineState(it) }, { settings.value = it },
+        ) { Box(it.background(Color.White)) }
+    }
+
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-land-television-xhdpi")
+    fun `the sync test compares and delays with a remote`() {
+        sync(tv = true)
+        compose.onNodeWithText("Audily is on. Turn off").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertTrue(!engine.value.on)
+        press(Key.DirectionDown)
+        repeat(3) { press(Key.DirectionRight) }
+        assertEquals(SoundDelay.MIDDLE, settings.value.delay)
+        save("tv-sync")
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h880dp-420dpi")
+    fun `the sync test fits the cover screen`() {
+        sync(tv = false)
+        compose.onNodeWithContentDescription("Delay sound").performTouchInput { swipeRight(startX = centerX) }
+        assertEquals(SoundDelay.LONGEST, settings.value.delay)
+        save("sync")
     }
 
     private fun volumeFocused() =

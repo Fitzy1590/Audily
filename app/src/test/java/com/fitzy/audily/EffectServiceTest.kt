@@ -3,6 +3,7 @@ package com.fitzy.audily
 import android.app.Application
 import android.content.Intent
 import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
@@ -10,6 +11,7 @@ import android.media.session.PlaybackState
 import com.fitzy.audily.audio.dsp.EffectProblem
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.SoundDelay
 import com.fitzy.audily.audio.engine.EffectService
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.SettingsStore
@@ -61,9 +63,29 @@ class ControlledEqualizer : ControlledEffect() {
     }
 }
 
+@Implements(DynamicsProcessing::class)
+class ControlledDynamics : ControlledEffect() {
+    init {
+        running++
+    }
+
+    @Implementation
+    override fun native_release() {
+        running--
+    }
+
+    /** The only value that DynamicsProcessing reads back is its channel count. */
+    override fun getDefaultParameter(parameter: ByteBuffer): Optional<ByteBuffer> =
+        Optional.of(ByteBuffer.allocate(4).order(ByteOrder.nativeOrder()).putInt(2).apply { flip() })
+
+    companion object {
+        var running = 0
+    }
+}
+
 /** Runs on simulated audio, so it proves the service logic and not that any device applies the effect. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30, 36], shadows = [ControlledEffect::class, ControlledEqualizer::class])
+@Config(sdk = [30, 36], shadows = [ControlledEffect::class, ControlledEqualizer::class, ControlledDynamics::class])
 class EffectServiceTest {
 
     private val app: Application = RuntimeEnvironment.getApplication()
@@ -83,6 +105,13 @@ class EffectServiceTest {
             assertNull("$preset", EffectService.state.value.problem)
             val title = shadowOf(service.get()).lastForegroundNotification.extras.getString("android.title")
             assertEquals("${app.getString(preset.label)} is on", title)
+        }
+
+        for (delay in SoundDelay.entries + SoundDelay.NONE) {
+            store.set(store.settings.value.copy(delay = delay))
+            ShadowLooper.idleMainLooper()
+            assertNull("$delay", EffectService.state.value.problem)
+            assertEquals("$delay", if (delay == SoundDelay.NONE) 0 else 1, ControlledDynamics.running)
         }
 
         service.destroy()

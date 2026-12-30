@@ -5,6 +5,7 @@ import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.PEAK_HZ
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.SoundDelay
 import com.fitzy.audily.audio.dsp.VoiceSound
 import com.fitzy.audily.audio.dsp.boostIsSpent
 import com.fitzy.audily.audio.dsp.eqBands
@@ -199,6 +200,16 @@ class EngineLogicTest {
                 assertEquals("$preset at $level", change, Settings(preset).plan().loudnessChangeDb(level), 1f)
             }
         }
+    }
+
+    @Test
+    fun `a sync delay survives presets and comparisons but is never kept as part of a sound`() {
+        val settings = Settings(delay = SoundDelay.MIDDLE)
+        assertEquals(SoundDelay.NONE, Settings().plan().delay)
+        assertEquals(SoundDelay.MIDDLE, settings.with(Preset.SPORTS).plan().delay)
+        val fair = settings.fairComparison(-20f)
+        assertEquals(listOf(SoundDelay.MIDDLE, SoundDelay.MIDDLE), listOf(fair.original.delay, fair.audily.delay))
+        assertEquals(SoundDelay.NONE, settings.tone().delay)
     }
 
     @Test

@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
+import com.fitzy.audily.audio.dsp.SoundDelay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -68,6 +69,7 @@ class SettingsStore private constructor(context: Context) {
             putInt("volume", value.volumePercent)
             putBoolean("auto", value.auto)
             putBoolean("match", value.matchLoudness)
+            putString("delay", value.delay.name)
         }
     }
 
@@ -81,6 +83,7 @@ class SettingsStore private constructor(context: Context) {
             prefs.getInt("volume", 100),
             prefs.getBoolean("auto", false),
             prefs.getBoolean("match", true),
+            SoundDelay.entries.find { it.name == prefs.getString("delay", null) } ?: SoundDelay.NONE,
         )
     }
 

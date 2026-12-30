@@ -25,6 +25,7 @@ Updated 2026-12-30.
 - [x] Engine with no added delay (0.11): 0 samples in Android's own code, against 5 to 9 ms before. Not yet heard or measured on a device
 - [x] Loudness matching between apps. Not yet heard on a device
 - [x] Comparison with the original at equal loudness. Not yet heard on a device
+- [x] Sync test and sound delay (0.12). Not yet tried on a device
 - Dropped by Luke: studio engine and player
 
 ## Open risks

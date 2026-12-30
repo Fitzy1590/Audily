@@ -1,6 +1,7 @@
 package com.fitzy.audily.audio.dsp
 
 import android.media.audiofx.AudioEffect
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import kotlin.math.abs
@@ -18,19 +19,21 @@ data class EffectProblem(val kind: Kind, val detail: String = "") {
  * null meaning healthy. Use it from one thread.
  *
  * Both effects work sample by sample and add no delay in Android's own code. `DynamicsProcessing` works
- * on blocks and added 5 to 9 ms, and `BassBoost` removes the deepest bass, so neither is used.
+ * on blocks and added 5 to 9 ms, so it only serves to delay sound on purpose. `BassBoost` removes the
+ * deepest bass, so it is not used.
  */
 class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
 
     private var equalizer: Equalizer? = null
     private var gain: LoudnessEnhancer? = null
+    private var delay: DynamicsProcessing? = null
     private var centresHz = emptyList<Float>()
     private var applied: EffectPlan? = null
 
-    private val effects get() = listOfNotNull(equalizer, gain)
+    private val effects get() = listOfNotNull(equalizer, gain, delay)
 
     /** False when another app has an effect, or when Android's audio service has restarted. */
-    val hasControl: Boolean get() = effects.size == 2 && effects.all { it.hasControl() }
+    val hasControl: Boolean get() = gain != null && effects.all { it.hasControl() }
 
     /** Creates the effects again from nothing. Android runs them in this order. */
     fun attach(plan: EffectPlan) {
@@ -45,18 +48,20 @@ class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
             onHealth(EffectProblem(EffectProblem.Kind.CREATE_FAILED, e.javaClass.simpleName))
             return
         }
-        for (effect in effects) {
-            effect.setControlStatusListener { source, control ->
-                if (source !in effects) return@setControlStatusListener
-                // Another app may have changed the values, so start clean when control comes back.
-                if (control) applied = null
-                onHealth(if (hasControl) null else EffectProblem(EffectProblem.Kind.CONTROL_LOST))
-            }
-            effect.setEnableStatusListener { source, enabled ->
-                if (source in effects && !enabled) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
-            }
-        }
+        effects.forEach(::listen)
         if (hasControl) update(plan) else onHealth(EffectProblem(EffectProblem.Kind.CONTROL_LOST))
+    }
+
+    private fun listen(effect: AudioEffect) {
+        effect.setControlStatusListener { source, control ->
+            if (source !in effects) return@setControlStatusListener
+            // Another app may have changed the values, so start clean when control comes back.
+            if (control) applied = null
+            onHealth(if (hasControl) null else EffectProblem(EffectProblem.Kind.CONTROL_LOST))
+        }
+        effect.setEnableStatusListener { source, enabled ->
+            if (source in effects && !enabled) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
+        }
     }
 
     /** Changes the running effects without recreating them, so the sound does not drop out. */
@@ -78,6 +83,7 @@ class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
                 }
             }
             if (!gainFirst) setGain()
+            if (plan.delay != old?.delay) setDelay(plan.delay)
             applied = plan
         } catch (e: RuntimeException) {
             applied = null
@@ -88,6 +94,18 @@ class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
         onHealth(failed?.let { EffectProblem(EffectProblem.Kind.ENABLE_FAILED, it.toString()) })
     }
 
+    /** The block size is fixed when the effect is created. Without a delay there is no effect at all. */
+    private fun setDelay(wanted: SoundDelay) {
+        val old = delay
+        delay = null
+        old?.release()
+        if (wanted == SoundDelay.NONE) return
+        val config = DynamicsProcessing.Config.Builder(
+            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, CHANNELS, false, 0, false, 0, false, 0, false,
+        ).setPreferredFrameDuration(wanted.frameMs).build()
+        delay = DynamicsProcessing(PRIORITY, GLOBAL_SESSION, config).also(::listen)
+    }
+
     /** Names the effects that this device runs, because a manufacturer may replace Android's own. */
     fun describe() = effects.joinToString { "${it.descriptor.name} by ${it.descriptor.implementor}" } + ", bands $centresHz"
 
@@ -95,6 +113,7 @@ class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
         val old = effects
         equalizer = null
         gain = null
+        delay = null
         applied = null
         old.forEach { it.release() }
     }
@@ -105,5 +124,6 @@ class SoundEffects(private val onHealth: (EffectProblem?) -> Unit) {
     private companion object {
         const val GLOBAL_SESSION = 0
         const val PRIORITY = 0
+        const val CHANNELS = 2
     }
 }

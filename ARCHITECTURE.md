@@ -25,6 +25,7 @@ app/src/main/java/com/fitzy/audily/
   audio/dsp/SoundEffects.kt             applies those values to Equalizer and LoudnessEnhancer
   audio/analyzer/ContentAudioAnalyzer.kt
   audio/engine/                         service, settings, sound check, playing app, quick settings tile, diagnostics
+  SyncActivity.kt, ui/SyncScreen.kt     flash and beep test with the sound delay
   ui/QuickPanel.kt                      presets over the app that is playing
   ui/theme/                             colours, type, spacing
   ui/mobile/                            cover and unfolded layouts

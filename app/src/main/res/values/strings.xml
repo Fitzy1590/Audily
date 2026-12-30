@@ -73,4 +73,12 @@
 
     <string name="channel_name">Audio effect</string>
     <string name="notification_title">%1$s is on</string>
+    <string name="sync">Check sound and picture sync</string>
+    <string name="sync_on">Audily is on. Turn off</string>
+    <string name="sync_off">Audily is off. Turn on</string>
+    <string name="sync_help">The screen flashes about once a second. The beep should start as the bars meet. If it comes too early, delay the sound. If it comes too late, keep the delay off, because Audily can\'t make sound earlier.</string>
+    <string name="sync_help_tv">The screen flashes. The beep should start as the bars meet. Too early: delay the sound here. Too late: keep the delay off and use Settings &gt; Display &amp; sound &gt; Advanced settings &gt; Audio video sync.</string>
+    <string name="delay">Delay sound</string>
+    <string name="delay_none">Off</string>
+    <string name="delay_about">About %1$d ms</string>
 </resources>

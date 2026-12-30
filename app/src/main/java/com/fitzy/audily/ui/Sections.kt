@@ -60,6 +60,7 @@ data class ScreenModel(
     val onCompare: (Side?) -> Unit = {},
     /** Null where the device has no quick settings panel to add to. */
     val onAddTile: (() -> Unit)? = null,
+    val onSync: () -> Unit = {},
 )
 
 /** A button drawn by the phone or the TV screen in its own way. [selected] is null for plain actions. */
@@ -249,6 +250,7 @@ fun Extras(model: ScreenModel, pill: Pill) {
             BasicText(stringResource(R.string.app_access_detail), style = Type.body)
         }
         model.onAddTile?.let { pill(stringResource(R.string.add_tile), null, Modifier.fillMaxWidth(), it) }
+        pill(stringResource(R.string.sync), null, Modifier.fillMaxWidth(), model.onSync)
         val log = if (model.logging) R.string.log_stop else R.string.log_start
         pill(stringResource(log), null, Modifier.fillMaxWidth()) { model.onLogging(!model.logging) }
         pill(stringResource(R.string.export), null, Modifier.fillMaxWidth(), model.onExport)

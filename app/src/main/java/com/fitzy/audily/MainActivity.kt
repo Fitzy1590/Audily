@@ -97,6 +97,7 @@ open class MainActivity : ComponentActivity() {
                 onAppAccess = ::askAppAccess,
                 onCompare = EffectService::compare,
                 onAddTile = if (isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else ::addTile,
+                onSync = { startActivity(Intent(this, SyncActivity::class.java)) },
             )
             if (quick) {
                 val edge = if (isTv) 48.dp else 16.dp

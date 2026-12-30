@@ -56,7 +56,7 @@ data class FairComparison(val original: EffectPlan, val audily: EffectPlan)
 /** [levelDb] is the average level of the sound that reaches the effect. */
 fun Settings.fairComparison(levelDb: Float): FairComparison {
     var audily = copy(volumePercent = 100).plan()
-    var original = EffectPlan(audily.eq.map { it.copy(gainDb = 0f) }, 0f)
+    var original = EffectPlan(audily.eq.map { it.copy(gainDb = 0f) }, 0f, delay)
     // Lowering a side also frees its peaks, so one step falls short on loud sound.
     repeat(10) {
         val louder = audily.loudnessChangeDb(levelDb) - original.loudnessChangeDb(levelDb)

@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 data class Band(val hz: Float, val gainDb: Float)
 
 /** Every value the two system effects need for one [Settings]. [gainDb] is applied after the equalizer. */
-data class EffectPlan(val eq: List<Band>, val gainDb: Float)
+data class EffectPlan(val eq: List<Band>, val gainDb: Float, val delay: SoundDelay = SoundDelay.NONE)
 
 private const val MUTE_DB = -96f
 
@@ -22,7 +22,7 @@ const val PEAK_HZ = 3_600f
 fun Settings.plan(matchDb: Float = 0f): EffectPlan {
     val eq = eqBands()
     // Every preset comes out about equally loud, so a preset cannot win by being louder.
-    return EffectPlan(eq, headroomDb(eq) - toneLoudnessDb(eq) + preset.raiseDb + matchDb + volumeDb(volumePercent))
+    return EffectPlan(eq, headroomDb(eq) - toneLoudnessDb(eq) + preset.raiseDb + matchDb + volumeDb(volumePercent), delay)
 }
 
 fun volumeDb(percent: Int) = if (percent <= 0) MUTE_DB else 20 * log10(percent / 100f)

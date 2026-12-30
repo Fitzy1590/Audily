@@ -82,6 +82,14 @@ Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a
 1. **Given** the home screen, **when** Luke uses only the D-pad, **then** every control can be reached and changed.
 2. **Given** any focused item, **then** it shows 1.05x scale and a 3 dp gold border.
 
+### Story 6: Sound and picture arrive together (P1)
+
+Luke heard voices slightly out of sync on the Shield with 0.10, and sound possibly slightly early with 0.11. No offset has been measured there.
+
+1. **Given** the sync test is open, **when** the bars meet, **then** a flash and a beep that start together in the file show any offset, with Audily on or off.
+2. **Given** sound arrives early, **when** Luke raises "Delay sound", **then** all sound is held back by about 4, 10, 20, 40 or 85 ms. In Android's own code nothing else changes. With buffers of 1024 frames the delay is 1 to 21 ms shorter.
+3. **Given** sound arrives late, **then** the screen says to keep the delay off and use the TV device's own setting, because Audily cannot make sound earlier.
+
 ### Edge cases
 
 - A phone call, Bluetooth change, HDMI change or audio server restart: reattach once, then report the real state.
@@ -92,7 +100,7 @@ Luke pointed out on 2026-12-28 that louder sound can pass for better sound. In a
 ## Requirements
 
 - **FR-001**: The system engine MUST attach to session 0 and report one of: processing, not processing with a reason, or unsupported.
-- **FR-002**: Audily's effects MUST add 0 samples of delay in Android's own code.
+- **FR-002**: Audily's effects MUST add 0 samples of delay in Android's own code, unless the user turns on "Delay sound". It is off by default.
 - **FR-003**: Speech lift MUST be adjustable from 0 to +12 dB around 3.6 kHz, with the default set by the preset.
 - **FR-004**: With speech lift at +12 dB, the lift itself MUST NOT change 60 Hz by more than 0.5 dB.
 - **FR-005**: The analyzer MUST wait 3.5 s of uninterrupted lead before switching presets.
