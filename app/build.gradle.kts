@@ -1,7 +1,13 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+// One permanent key, so a new version installs over the old one. It is never committed.
+val signingFile = file(System.getenv("AUDILY_SIGNING") ?: "/mnt/project-files/signing/signing.properties")
+val signing = Properties().apply { if (signingFile.exists()) signingFile.inputStream().use(::load) }
 
 android {
     namespace = "com.fitzy.audily"
@@ -11,8 +17,16 @@ android {
         applicationId = "com.fitzy.audily"
         minSdk = 28
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.13"
+        versionCode = 14
+        versionName = "0.14"
+    }
+    signingConfigs {
+        if (signingFile.exists()) getByName("debug") {
+            storeFile = signingFile.resolveSibling(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("password")
+            keyAlias = signing.getProperty("alias")
+            keyPassword = signing.getProperty("password")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

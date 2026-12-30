@@ -14,6 +14,7 @@ Read `SPEC.md` for behaviour, `ARCHITECTURE.md` for structure and `FEATURE_PROGR
 
 ## Commands (need JDK 21 and `ANDROID_HOME` with platform 37.0)
 - Build: `./gradlew assembleDebug --offline`
+- APKs for Luke must be signed with the project key: `AUDILY_SIGNING` or `/mnt/project-files/signing/signing.properties`. Never commit, print or attach it. Without it the build uses a throwaway key.
 - Tests and lint: `./gradlew check --offline`. Screenshots land in `app/build/screenshots/`
 
 ## Models
