@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audily voting card</title>
+<meta name="claude:search" content="A voting page for the Audily Android audio app. The reader compares four interface themes on a folded phone, an unfolded phone and a TV, sees which audio features work on other apps, picks option A or B and copies the vote. Dark, with gold accents. Also a design comparison or mockup review.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0B0E14;--bg2:#121620;--line:#272d3a;--ink:#F1EEE6;--soft:#A9AEBB;--gold:#D3A625;--ok:#10B981;--no:#E58A7B;
+--head:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}
+.band>*{max-width:1160px;margin-inline:auto}
+.alt{background:var(--bg2)}
+h1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.1;margin:0 0 16px;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:20px}
+p{margin:0 0 16px;max-width:68ch}.soft{color:var(--soft)}
+#top{padding-bottom:0}
+button,label.opt{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.row button{min-height:48px;padding:0 16px;background:none;border:1px solid var(--line);border-radius:10px}
+.row button[aria-pressed=true]{background:var(--ink);color:#0B0E14;border-color:var(--ink);font-weight:500}
+.scroll{overflow-x:auto;padding-bottom:8px}
+#stage svg{display:block;margin-inline:auto;height:auto}
+#stage svg.cover{width:min(100%,340px)}#stage svg.fold{width:100%;min-width:560px;max-width:780px}#stage svg.tv{width:100%;min-width:680px;max-width:1040px}
+#note{margin-top:16px;min-height:3.2em}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+label.opt{display:block;padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--bg)}
+label.opt:has(:checked){border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+label.opt input{accent-color:var(--gold);width:20px;height:20px;vertical-align:-3px;margin:0 8px 0 0}
+.opt ul{margin:0;padding-left:20px}.opt li{margin-bottom:6px}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:12px 16px 12px 0;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:500;color:var(--soft)}td:first-child{font-weight:500}.y{color:var(--ok)}.n{color:var(--no)}.m{color:var(--gold)}
+.bar{display:flex;height:56px;border-radius:10px;overflow:hidden;background:#1b2130;font:500 14px var(--mono)}
+.bar span{display:grid;place-items:center;color:#0B0E14;border-right:2px solid var(--bg)}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin-top:16px;padding:0;list-style:none}
+.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+#curve{width:100%;height:300px;display:block}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:40px}
+#vote{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-top:24px}
+#vote output{font:500 16px var(--mono)}
+#copy{min-height:48px;padding:0 24px;border:0;border-radius:10px;background:var(--gold);color:#0B0E14;font-weight:600}
+@media(max-width:600px){table{font-size:14px}th,td{padding-right:8px}}
+</style>
+</head>
+<body>
+<header class="band" id="top">
+<h1>Pick how Audily is built and how it looks</h1>
+<p>Android won't let Audily process other apps' sound directly. The full suite therefore needs two engines, and a few features only work on files played inside Audily. Choose a look here, then option A or B below.</p>
+</header>
+
+<section class="band" aria-label="Themes" style="padding-top:24px">
+<div class="row" id="themes" role="group" aria-label="Theme"></div>
+<div class="row" id="devices" role="group" aria-label="Screen"></div>
+<div class="scroll" id="stage" tabindex="0" aria-label="Theme preview"></div>
+<p id="note" aria-live="polite"></p>
+<p class="soft">Readings in the previews are samples. Nothing has been measured on a device yet.</p>
+</section>
+
+<section class="band alt">
+<h2>Option A or option B</h2>
+<div class="opts">
+<label class="opt"><h3><input type="radio" name="opt" id="optA" value="A" checked>Option A, full suite (recommended)</h3>
+<ul><li>Speech lift, warmth and compression on other apps</li><li>Automatic presets from live audio analysis</li><li>32-bit float chain, lookahead de-esser and peak limiter in Audily's own player</li><li>Black and gold theme for Fold 6 and Shield TV</li></ul></label>
+<label class="opt"><h3><input type="radio" name="opt" id="optB" value="B">Option B, manual equalizer</h3>
+<ul><li>Hand-set EQ on other apps</li><li>No analyzer, automatic presets or de-esser</li><li>No Audily player</li><li>Smaller build, but the same Android risk as option A</li></ul></label>
+</div>
+<div id="vote"><output id="pick" for="optA optB"></output><button id="copy" type="button">Copy my vote</button></div>
+</section>
+
+<section class="band">
+<h2>What works where in option A</h2>
+<table>
+<thead><tr><th>Feature</th><th>Other apps</th><th>Audily's player</th></tr></thead>
+<tbody id="feat"></tbody>
+</table>
+<p class="soft" style="margin-top:16px">"Other apps" relies on a global effect that Android marks as deprecated. It still has to be tested on your Fold 6 and Shield. On the Shield, Dolby or DTS sent straight to a receiver may skip Audily.</p>
+</section>
+
+<section class="band alt"><div class="two">
+<div><h2>Your bass stays</h2>
+<p>An 80 Hz high-pass would cut 60 Hz by 6.2 dB, which breaks your bass rule. The spec moves the filter down to 30 Hz, where 60 Hz loses 0.3 dB.</p>
+<svg id="curve" role="img" aria-label="Frequency response. The 30 hertz filter with speech lift stays flat through the bass and rises 6.5 decibels at 2.5 kilohertz. The 80 hertz filter falls away below 100 hertz."></svg></div>
+<div><h2>Audily's player adds 8.65 ms</h2>
+<p>That fits your 10 ms limit at 48 kHz. The phone or TV adds its own output delay on top. Delay on other apps is unknown until it is measured.</p>
+<div class="bar" id="bar"></div><ul class="key" id="key"></ul></div>
+</div></section>
+
+<script>{
+const $=i=>document.getElementById(i);
+const T=[
+{n:'Obsidian',note:'Your brief as written: gold for the brand and selection, cyan only on live meters, emerald only for active.',bg:'#0B0E14',s:'#141924',l:'#262D3B',t:'#F3EFE4',m:'#9DA4B3',a:'#D3A625',v:'#00F2FE',ok:'#10B981',r:16,k:'bars'},
+{n:'VU meter',note:'A hi-fi amplifier: ivory needle dials on black, thin gold trim. The strongest character, but it shows less spectrum detail.',bg:'#0C0B0A',s:'#171513',l:'#332D24',t:'#F4ECDA',m:'#ABA193',a:'#C9A24A',v:'#EBDDB8',ok:'#5FBF8F',r:6,k:'vu'},
+{n:'Contour',note:'One response curve is the whole picture, so you can see what Audily is changing. The best fit for tuning by hand.',bg:'#0E1013',s:'#17191E',l:'#2B2F36',t:'#F2F2EF',m:'#A0A4AB',a:'#E0BC5A',v:'#E0BC5A',ok:'#35C48D',r:24,k:'curve'},
+{n:'Dial',note:'A large machined volume dial with the spectrum around its rim. The easiest to read from the sofa.',bg:'#07090D',s:'#10141B',l:'#232A35',t:'#F5F1E8',m:'#98A1AE',a:'#D3A625',v:'#7FD8E0',ok:'#10B981',r:28,k:'dial'}];
+const D=[['cover','Folded'],['fold','Unfolded'],['tv','Shield TV']];
+let th=0,dv=0,u=0;
+const F={h:"'Space Grotesk',sans-serif",b:'Inter,sans-serif',m:"'JetBrains Mono',monospace"};
+const tx=(x,y,s,z,c,f='b',w=400,an='start')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${c}" font-family="${F[f]}" font-weight="${w}" text-anchor="${an}">${s}</text>`;
+const rc=(x,y,w,h,r,f,e='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${e}/>`;
+const tile=(c,x,y,w,h)=>rc(x,y,w,h,c.r,c.s,`stroke="${c.l}"`);
+const logo=(c,x,y,z)=>`<g transform="translate(${x} ${y}) scale(${z/40})">${rc(0,0,40,40,12,c.a)}<path d="M10 24v-3a10 10 0 0 1 20 0v3" fill="none" stroke="${c.bg}" stroke-width="3"/>${rc(8,22,6,10,3,c.bg)}${rc(26,22,6,10,3,c.bg)}</g>`;
+const L=[.55,.72,.6,.86,.42],B=['Sub','Bass','Mid','Speech','Air'];
+function hero(c,x,y,w,h,z=13){
+ if(c.k=='bars'){const g=w*.035,bw=(w-g*6)/5,H=h-z*3.6,n=14;
+  return B.map((b,i)=>{const X=x+g+i*(bw+g);let o='';for(let j=0;j<n;j++){const sh=H/n;o+=rc(X,y+z+H-(j+1)*sh+2,bw,sh-4,2,j<L[i]*n?c.v:c.l,j<L[i]*n?`opacity="${.45+.55*j/n}"`:'')}
+   return o+tx(X+bw/2,y+h-z*.9,b,z,c.m,'b',400,'middle')}).join('')}
+ if(c.k=='vu'){const one=(X,W,lab,a)=>{const id='v'+u++,cx=X+W/2,cy=y+h*.92,R=Math.min(W*.5,h*.66);
+   const p=(d,r)=>[cx+r*Math.sin(d*Math.PI/180),cy-r*Math.cos(d*Math.PI/180)].map(q=>q.toFixed(1));
+   let t='';for(let i=0;i<=10;i++){const d=-42+i*8.4,q=p(d,R),e=p(d,R-(i%2?z*.6:z));t+=`<path d="M${q}L${e}" stroke="${i>7?'#A8321F':'#2A2118'}" stroke-width="${i%2?1.5:2.5}"/>`}
+   [['-20',-42],['-7',-8.4],['0',25.2],['+3',42]].forEach(([s,d])=>{const q=p(d,R+z*.7);t+=tx(q[0],q[1],s,z*.9,d>25?'#A8321F':'#2A2118','m',500,'middle')});
+   const n=p(a,R-z*.4);
+   return `<clipPath id="${id}">${rc(X,y+z*.8,W,h-z*1.6,6,'#000')}</clipPath><g clip-path="url(#${id})">${rc(X,y+z*.8,W,h-z*1.6,6,'#EFE1BD')}${rc(X,y+z*.8,W,h*.2,0,'#F8EFD6')}<path d="M${p(-42,R)}A${R} ${R} 0 0 1 ${p(42,R)}" fill="none" stroke="#2A2118" stroke-width="2"/>${t}${tx(X+z,y+h-z*1.8,lab,z,'#5b4c38','b',500)}<path d="M${cx} ${cy}L${n}" stroke="#1a1410" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="${z*1.5}" fill="#1a1410"/></g>`};
+  const g=z*.9;return w>h*1.6?one(x+g,(w-g*3)/2,'Left',6)+one(x+g*2+(w-g*3)/2,(w-g*3)/2,'Right',12):one(x+g,w-g*2,'Output',9)}
+ if(c.k=='curve'){const X=t=>x+w*.05+t*w*.9,Y=v=>y+h*.74-v*h*.56,f=t=>.16*Math.exp(-(((t-.24)/.11)**2))+.95*Math.exp(-(((t-.7)/.11)**2))-.12*Math.exp(-(((t-.86)/.05)**2));
+  let d='';for(let i=0;i<=80;i++)d+=(i?'L':'M')+X(i/80).toFixed(1)+' '+Y(f(i/80)).toFixed(1);
+  let o='';[.0,.33,.66,1].forEach(v=>o+=`<path d="M${X(0)} ${Y(v)}H${X(1)}" stroke="${c.l}"/>`);
+  return o+`<path d="${d}L${X(1)} ${Y(0)}L${X(0)} ${Y(0)}Z" fill="${c.a}" opacity=".16"/><path d="${d}" fill="none" stroke="${c.a}" stroke-width="${z*.24}" stroke-linejoin="round"/><circle cx="${X(.7)}" cy="${Y(.95)}" r="${z*.55}" fill="${c.bg}" stroke="${c.a}" stroke-width="3"/>`+tx(X(.7)-z*1.1,Y(.95)+z*.35,'+6.5 dB',z*1.15,c.t,'m',500,'end')+[['60 Hz',.1],['250',.36],['2.5 kHz',.7],['12',.95]].map(q=>tx(X(q[1]),y+h-z*.9,q[0],z*.95,c.m,'m',400,'middle')).join('')}
+ const R=Math.min(w,h)*.33,cx=x+w/2,cy=y+h/2;let o='';
+ for(let i=0;i<60;i++){const a=(-135+i*4.576)*Math.PI/180,lv=.25+.75*Math.abs(Math.sin(i*.37)*Math.cos(i*.11)),r1=R*1.12,r2=r1+R*.32*lv;o+=`<path d="M${(cx+r1*Math.sin(a)).toFixed(1)} ${(cy-r1*Math.cos(a)).toFixed(1)}L${(cx+r2*Math.sin(a)).toFixed(1)} ${(cy-r2*Math.cos(a)).toFixed(1)}" stroke="${i<42?c.v:c.l}" stroke-width="${R*.045}" stroke-linecap="round"/>`}
+ const a=(-135+42*4.576)*Math.PI/180,id='g'+u++;
+ return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9C763"/><stop offset="1" stop-color="#8F6C14"/></linearGradient></defs>`+o+`<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${id})"/><circle cx="${cx}" cy="${cy}" r="${R*.86}" fill="${c.bg}"/><circle cx="${cx+R*.68*Math.sin(a)}" cy="${cy-R*.68*Math.cos(a)}" r="${R*.07}" fill="${c.a}"/>`+tx(cx,cy+R*.12,'140%',R*.42,c.t,'h',600,'middle')+tx(cx,cy+R*.42,'Volume',Math.max(z,R*.15),c.m,'b',400,'middle')}
+const slider=(c,x,y,w,n,v,p,z=14)=>tx(x,y,n,z,c.t)+tx(x+w,y,v,z,c.t,'m',400,'end')+rc(x,y+z,w,6,3,c.l)+rc(x,y+z,w*p,6,3,c.a)+`<circle cx="${x+w*p}" cy="${y+z+3}" r="${z*.7}" fill="${c.t}"/>`;
+const P=['TV / News','Movies','Music','Sports','Gaming','Night'],S=[['Speech lift','+6.5 dB',.54],['Warmth','+1.5 dB',.3],['De-esser','-3.0 dB',.4]];
+const live=(c,x,y,z,s)=>`<circle cx="${x}" cy="${y-z*.35}" r="${z*.35}" fill="${c.ok}"/>`+tx(x+z*.8,y,s,z,c.t);
+const sw=(c,x,y)=>rc(x,y,52,30,15,c.ok)+`<circle cx="${x+37}" cy="${y+15}" r="11" fill="${c.bg}"/>`;
+function cover(c){let o=rc(0,0,360,884,34,'#2b2e35')+rc(6,6,348,872,29,c.bg)+`<circle cx="180" cy="24" r="6" fill="#000"/>`;
+ o+=logo(c,22,46,40)+tx(74,64,'Audily',20,c.t,'h',600)+live(c,79,84,13,'Processing')+sw(c,286,50);
+ o+=tile(c,22,108,316,248)+hero(c,22,108,316,248);
+ o+=tx(22,390,'Preset',16,c.t,'h',600)+tx(338,390,'Auto',14,c.a,'b',500,'end');
+ P.forEach((p,i)=>{const x=22+(i%2)*162,y=404+(i>>1)*56,on=!i;o+=rc(x,y,154,48,Math.min(c.r,24),on?c.a:c.s,on?'':`stroke="${c.l}"`)+tx(x+77,y+29,p,14,on?c.bg:c.t,'b',on?600:400,'middle')});
+ o+=tile(c,22,584,316,196);S.forEach((s,i)=>o+=slider(c,42,616+i*56,276,...s));
+ return o+tx(22,816,'Volume 140%',14,c.t,'m')+tx(338,816,'Limiter on',14,c.m,'b',400,'end')+rc(130,852,100,4,2,c.m)}
+function fold(c){let o=rc(0,0,820,706,30,'#2b2e35')+rc(7,7,806,692,24,c.bg);
+ o+=logo(c,32,30,44)+tx(88,60,'Audily',24,c.t,'h',600)+live(c,186,59,15,'Processing other apps')+sw(c,736,37);
+ o+=tile(c,32,98,362,340)+hero(c,32,98,362,340,15);
+ o+=tile(c,426,98,362,340)+tx(446,128,'Preset',17,c.t,'h',600)+tx(768,128,'Auto',15,c.a,'b',500,'end');
+ P.forEach((p,i)=>{const y=142+i*48,on=!i;if(on)o+=rc(436,y,342,46,Math.min(c.r,14),c.a);o+=tx(452,y+29,p,15,on?c.bg:c.t,'b',on?600:400)+(on?tx(764,y+29,'Active',14,c.bg,'b',500,'end'):'')});
+ o+=tile(c,32,454,362,220);S.forEach((s,i)=>o+=slider(c,56,492+i*62,314,...s,15));
+ o+=tile(c,426,454,362,220)+slider(c,450,492,314,'Volume','140%',.7,15)+tx(450,556,'Limiter',15,c.m)+tx(764,556,'-1.0 dBFS',15,c.t,'m',400,'end')+tx(450,592,'Source',15,c.m)+tx(764,592,'Other apps',15,c.t,'b',400,'end')+tx(450,628,'Mix rate',15,c.m)+tx(764,628,'48 kHz',15,c.t,'m',400,'end');
+ return o+`<path d="M410 7V699" stroke="#000" opacity=".35" stroke-width="2"/>`}
+function tv(c){let o=rc(0,0,960,540,8,'#1d2026')+rc(5,5,950,530,4,c.bg);
+ o+=logo(c,48,32,44)+tx(106,63,'Audily',28,c.t,'h',600)+live(c,700,62,18,'Processing TV audio');
+ P.forEach((p,i)=>{const y=104+i*66,f=i==1,on=!i;
+  if(f)o+=rc(42,y-2,272,60,Math.min(c.r,16),c.s,`stroke="${c.a}" stroke-width="3"`)+tx(66,y+36,p,23,c.t,'b',600);
+  else o+=rc(48,y,260,56,Math.min(c.r,16),on?c.a:c.s)+tx(70,y+35,p,21,on?c.bg:c.t,'b',on?600:400)+(on?tx(292,y+35,'Active',18,c.bg,'b',500,'end'):'')});
+ o+=tile(c,340,104,572,290)+hero(c,340,104,572,290,18);
+ [['Speech lift','+6.5 dB'],['Volume','140%'],['Limiter','On']].forEach((s,i)=>{const x=340+i*194;o+=tile(c,x,410,184,84)+tx(x+18,440,s[0],18,c.m)+tx(x+18,473,s[1],24,c.t,'m',500)});return o}
+const V={cover:[cover,'0 0 360 884'],fold:[fold,'0 0 820 706'],tv:[tv,'0 0 960 540']};
+function draw(){const k=D[dv][0],c=T[th];
+ $('themes').innerHTML=T.map((t,i)=>`<button type="button" id="t${i}" aria-pressed="${i==th}">${i+1}. ${t.n}</button>`).join('');
+ $('devices').innerHTML=D.map((d,i)=>`<button type="button" id="d${i}" aria-pressed="${i==dv}">${d[1]}</button>`).join('');
+ $('stage').innerHTML=`<svg class="${k}" viewBox="${V[k][1]}" role="img" aria-label="${c.n} theme, ${D[dv][1]}">${V[k][0](c)}</svg>`;
+ $('note').textContent=c.note+(k=='tv'?' Movies has remote focus here; TV / News is active.':'');
+ pick()}
+const vote=()=>`Option ${document.querySelector('[name=opt]:checked').value}, theme ${th+1} ${T[th].n}`;
+function pick(){$('pick').textContent=vote();$('copy').textContent='Copy my vote'}
+document.addEventListener('click',e=>{const b=e.target.closest('.row button');if(!b)return;const i=+b.id.slice(1);b.id[0]=='t'?th=i:dv=i;const id=b.id;draw();$(id).focus({preventScroll:true})});
+document.querySelectorAll('[name=opt]').forEach(r=>r.onchange=pick);
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(vote());$('copy').textContent='Copied'}catch{$('copy').textContent='Copy blocked, type it in the chat'}};
+$('feat').innerHTML=[['Speech lift','y|Yes','y|Yes'],['Warmth and bass','y|Yes','y|Yes'],['De-esser','m|Approximate','y|Yes, with lookahead'],['Volume to 200%','m|Yes, clipping not ruled out','y|Yes, no sample clipping'],['Automatic presets','y|Yes','y|Yes'],['32-bit float chain','n|No','y|Yes'],['Vocal isolation for Sports','n|No','m|Partly, on stereo'],['Wider stereo for Movies','n|No','y|Yes']].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(c=>`<td class="${c[0]}">${c.slice(2)}</td>`).join('')}</tr>`).join('');
+const Q=[['Audio block',4,'#F1EEE6'],['Speech filter',2.65,'#D3A625'],['De-esser lookahead',1,'#10B981'],['Limiter lookahead',1,'#7FD8E0']];
+$('bar').innerHTML=Q.map(q=>`<span style="width:${q[1]*10}%;background:${q[2]}">${q[1]}</span>`).join('');
+$('key').innerHTML=Q.map(q=>`<li><i style="background:${q[2]}"></i>${q[0]}, ${q[1]} ms</li>`).join('')+'<li><i style="background:#1b2130"></i>1.35 ms spare</li>';
+function chart(){const s=$('curve'),w=s.clientWidth,h=300,l=44,b=34,X=f=>l+(w-l-8)*Math.log(f/20)/Math.log(800),Y=d=>12+(h-b-12)*(10-d)/36;
+ const hp=(f,c)=>-10*Math.log10(1+(c/f)**4),sp=f=>6.5*Math.exp(-.5*((Math.log2(f/2500)/.62)**2));
+ const line=(fn,c,e='')=>{let d='';for(let i=0;i<=160;i++){const f=20*800**(i/160);d+=(i?'L':'M')+X(f).toFixed(1)+' '+Y(fn(f)).toFixed(1)}return `<path d="${d}" fill="none" stroke="${c}" stroke-width="3" ${e}/>`};
+ s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ s.innerHTML=[6,0,-6,-12,-18,-24].map(d=>`<path d="M${l} ${Y(d)}H${w-8}" stroke="#272d3a"/>`+tx(l-8,Y(d)+5,d>0?'+'+d:d,13,'#A9AEBB','m',400,'end')).join('')+[[60,'60 Hz'],[250,'250'],[2500,'2.5 kHz'],[12000,'12']].map(q=>tx(X(q[0]),h-8,q[1],13,'#A9AEBB','m',400,'middle')).join('')
+ +line(f=>hp(f,80),'#E58A7B','stroke-dasharray="6 6"')+line(f=>hp(f,30)+sp(f),'#D3A625')
+ +tx(X(66),Y(-13),'80 Hz filter, rejected',14,'#E58A7B')+tx(X(1150),Y(7.2),'In the spec',14,'#D3A625','b',500,'end')}
+const ro=new ResizeObserver(chart);ro.observe($('curve'));
+draw();
+}</script>
+</body>
+</html>
