@@ -34,6 +34,7 @@ import com.fitzy.audily.audio.dsp.boostIsSpent
 import com.fitzy.audily.audio.dsp.fairComparison
 import com.fitzy.audily.audio.dsp.loudnessChangeDb
 import com.fitzy.audily.audio.dsp.plan
+import java.time.LocalTime
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -86,6 +87,7 @@ class EffectService : Service() {
     private val store by lazy { SettingsStore.get(this) }
     private val processor = SoundEffects(::onHealth)
     private var retried = false
+    private var shown: Preset? = null
     private var output: OutputLevel? = null
     private var soundCheck = SoundCheck()
     private var mixVolume = MixVolume()
@@ -109,6 +111,7 @@ class EffectService : Service() {
             if (state.value.problem == null && !processor.hasControl) onHealth(EffectProblem(EffectProblem.Kind.DISABLED))
             checkSound()
             hint = contentHint()
+            if (state.value.side == null) store.followNight(LocalTime.now().hour)
             checkApp()
             handler.postDelayed(this, POLL_MS)
         }
@@ -155,9 +158,11 @@ class EffectService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
+            store.resume = false
             stopSelf()
             return START_NOT_STICKY
         }
+        store.resume = true
         showNotification(store.settings.value.preset)
         if (!state.value.on) {
             Diagnostics.record("on")
@@ -167,7 +172,7 @@ class EffectService : Service() {
             scope.launch {
                 store.settings.drop(1).collect { settings ->
                     processor.update(plan())
-                    showNotification(settings.preset)
+                    if (settings.preset != shown) showNotification(settings.preset)
                 }
             }
             scope.launch {
@@ -246,9 +251,9 @@ class EffectService : Service() {
     }
 
     private fun checkApp() {
-        val app = playingApp()
-        if (app?.packageName != state.value.app?.packageName) Diagnostics.record("app ${app?.packageName}")
-        mutableState.update { it.copy(appAccess = hasMediaAccess(), app = app) }
+        val app = playingApp(state.value.app)
+        if (app?.packageName != state.value.app?.packageName) Diagnostics.record("playing app changed")
+        mutableState.update { it.copy(appAccess = app != null || hasMediaAccess(), app = app) }
         val settings = store.settings.value
         val choice = appChoice()
         if (settings.auto && state.value.side == null && choice != null && choice != settings.tone()) {
@@ -312,6 +317,7 @@ class EffectService : Service() {
     }
 
     private fun showNotification(preset: Preset) {
+        shown = preset
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW),
         )
@@ -359,6 +365,7 @@ class EffectService : Service() {
         fun compare(side: Side?) = mutableState.update { it.copy(side = side.takeIf { _ -> it.canCompare }) }
 
         fun turnOff(context: Context) {
+            SettingsStore.get(context).resume = false
             context.stopService(Intent(context, EffectService::class.java))
         }
     }

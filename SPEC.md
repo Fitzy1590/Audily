@@ -90,6 +90,19 @@ Luke heard voices slightly out of sync on the Shield with 0.10, and sound possib
 2. **Given** sound arrives early, **when** Luke raises "Delay sound", **then** all sound is held back by about 4, 10, 20, 40 or 85 ms. In Android's own code nothing else changes. With buffers of 1024 frames the delay is 1 to 21 ms shorter.
 3. **Given** sound arrives late, **then** the screen says to keep the delay off and use the TV device's own setting, because Audily cannot make sound earlier.
 
+### Story 7: Night by the clock (P2)
+
+1. **Given** "Use Night from 22:00 to 07:00" is on and Audily is on, **when** 22:00 passes, **then** Night is applied. At 07:00 the earlier sound returns.
+2. **Given** Luke picks another preset during the night, **then** it stays.
+
+### Story 8: Back after a restart (P2)
+
+1. **Given** Audily was on, **when** the device restarts or the app is updated, **then** Audily turns itself on again. If Luke had turned it off, it stays off.
+
+### Story 9: Keyboard (P3)
+
+1. **Given** the main screen or quick panel and a keyboard, **then** 1 to 6 pick a preset in the order of the preset table, A switches Auto and P switches Audily.
+
 ### Edge cases
 
 - A phone call, Bluetooth change, HDMI change or audio server restart: reattach once, then report the real state.

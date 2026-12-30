@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
+import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.engine.Diagnostics
 import com.fitzy.audily.audio.engine.EffectService
 import com.fitzy.audily.audio.engine.QuickTile
@@ -66,6 +68,7 @@ open class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         val isTv = resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK ==
             Configuration.UI_MODE_TYPE_TELEVISION
+        autoAfterPermission = savedInstanceState?.getBoolean(AUTO_ASKED) == true
         val store = SettingsStore.get(this)
         setContent {
             val engine by EffectService.state.collectAsState()
@@ -114,6 +117,26 @@ open class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Folding can recreate the screen while Android's permission question is open. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(AUTO_ASKED, autoAfterPermission)
+    }
+
+    /** Keyboard shortcuts: 1 to 6 pick a preset, A switches Auto, P switches Audily. */
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (event.repeatCount > 0 || !event.hasNoModifiers()) return super.onKeyDown(keyCode, event)
+        val store = SettingsStore.get(this)
+        val preset = Preset.entries.getOrNull(keyCode - KeyEvent.KEYCODE_1)
+        when {
+            preset != null -> store.set(store.settings.value.with(preset))
+            keyCode == KeyEvent.KEYCODE_A -> setAuto(!store.settings.value.auto)
+            keyCode == KeyEvent.KEYCODE_P -> setPower(!EffectService.state.value.on)
+            else -> return super.onKeyDown(keyCode, event)
+        }
+        return true
     }
 
     /** A comparison lowers the sound, so it must not go on unseen. */
@@ -173,5 +196,9 @@ open class MainActivity : ComponentActivity() {
             val name = withContext(Dispatchers.IO) { Diagnostics.export(applicationContext, text) }
             message = if (name == null) getString(R.string.export_failed) else getString(R.string.exported, name)
         }
+    }
+
+    private companion object {
+        const val AUTO_ASKED = "autoAsked"
     }
 }

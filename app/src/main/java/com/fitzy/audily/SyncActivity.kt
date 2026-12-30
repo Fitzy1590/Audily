@@ -49,9 +49,12 @@ class SyncActivity : ComponentActivity() {
                     VideoView(context).apply {
                         // The remote belongs to the controls.
                         isFocusable = false
-                        setOnPreparedListener { it.isLooping = true }
+                        // Also runs after returning to the screen, where the video would otherwise stay stopped.
+                        setOnPreparedListener {
+                            it.isLooping = true
+                            start()
+                        }
                         setVideoURI(Uri.parse("android.resource://$packageName/${R.raw.sync_test}"))
-                        start()
                     }
                 }, modifier)
             }

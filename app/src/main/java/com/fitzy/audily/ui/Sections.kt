@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import com.fitzy.audily.R
 import com.fitzy.audily.audio.dsp.DeEsser
 import com.fitzy.audily.audio.dsp.EffectProblem
+import com.fitzy.audily.audio.dsp.NIGHT_FROM
+import com.fitzy.audily.audio.dsp.NIGHT_TO
 import com.fitzy.audily.audio.dsp.Preset
 import com.fitzy.audily.audio.dsp.Settings
 import com.fitzy.audily.audio.dsp.eqBands
@@ -72,7 +74,7 @@ fun Title(model: ScreenModel, modifier: Modifier = Modifier) {
         BasicText(stringResource(R.string.app_name), style = Type.title)
         val (text, color) = status(model.engine)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.padding(top = 9.dp).size(8.dp).background(color, CircleShape))
+            Box(Modifier.padding(top = 8.dp).size(8.dp).background(color, CircleShape))
             BasicText(
                 text,
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -248,6 +250,10 @@ fun Extras(model: ScreenModel, pill: Pill) {
         if (model.engine.on && !model.engine.appAccess) {
             pill(stringResource(R.string.app_access), null, Modifier.fillMaxWidth(), model.onAppAccess)
             BasicText(stringResource(R.string.app_access_detail), style = Type.body)
+        }
+        val night = model.settings.nightHours
+        pill(stringResource(R.string.night_hours, NIGHT_FROM, NIGHT_TO), night, Modifier.fillMaxWidth()) {
+            model.onSettings(model.settings.copy(nightHours = !night))
         }
         model.onAddTile?.let { pill(stringResource(R.string.add_tile), null, Modifier.fillMaxWidth(), it) }
         pill(stringResource(R.string.sync), null, Modifier.fillMaxWidth(), model.onSync)
