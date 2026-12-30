@@ -26,6 +26,8 @@ app/src/main/java/com/fitzy/audily/
   audio/analyzer/ContentAudioAnalyzer.kt
   audio/engine/                         service, settings and night hours, restart receiver, sound check, playing app, tile, diagnostics
   SyncActivity.kt, ui/SyncScreen.kt     flash and beep test with the sound delay
+  MeasureActivity.kt, ui/MeasureScreen.kt  the phone measures the sync test on a TV
+  sync/                                 camera and microphone capture, and the arithmetic
   ui/QuickPanel.kt                      presets over the app that is playing
   ui/theme/                             colours, type, spacing
   ui/mobile/                            cover and unfolded layouts

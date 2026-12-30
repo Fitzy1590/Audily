@@ -6,8 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -37,6 +40,9 @@ import com.fitzy.audily.audio.dsp.SoundDelay
 import com.fitzy.audily.audio.engine.EngineState
 import com.fitzy.audily.audio.engine.Hearing
 import com.fitzy.audily.audio.engine.PlayingApp
+import com.fitzy.audily.sync.SyncResult
+import com.fitzy.audily.ui.MeasureModel
+import com.fitzy.audily.ui.MeasureScreen
 import com.fitzy.audily.ui.QuickPanel
 import com.fitzy.audily.ui.ScreenModel
 import com.fitzy.audily.ui.SyncScreen
@@ -274,6 +280,54 @@ class ScreenTest {
         compose.onNodeWithContentDescription("Delay sound").performTouchInput { swipeRight(startX = centerX) }
         assertEquals(SoundDelay.LONGEST, settings.value.delay)
         save("sync")
+    }
+
+    private var tvDelay by mutableStateOf(SoundDelay.NONE)
+
+    private fun measure(result: SyncResult?, progress: Float? = null, allowed: Boolean = true) = compose.setContent {
+        MeasureScreen(
+            MeasureModel(allowed, false, progress, result, true, tvDelay, {}, {}, { tvDelay = it }), phonePill, PaddingValues(16.dp),
+        ) { Box(it.aspectRatio(9 / 16f, true).background(Color.DarkGray)) }
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h880dp-420dpi")
+    fun `an early sound names the delay to set on the TV`() {
+        measure(SyncResult.Measured(-24f, 2f, 23))
+        compose.onNodeWithText("Sound is 24 ms early").assertIsDisplayed()
+        compose.onNodeWithText("Give or take about 12 ms", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("set Delay sound to: About 20 ms", substring = true).assertIsDisplayed()
+        save("measure-early")
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h880dp-420dpi")
+    fun `late and small offsets do not suggest a delay`() {
+        val shown = mutableStateOf(SyncResult.Measured(62f, 2f, 23))
+        compose.setContent {
+            MeasureScreen(MeasureModel(true, false, null, shown.value, true, tvDelay, {}, {}, {}), phonePill, PaddingValues(16.dp)) {}
+        }
+        compose.onNodeWithText("about 60 ms earlier", substring = true).assertExists()
+        shown.value = SyncResult.Measured(-9f, 2f, 23)
+        compose.onNodeWithText("nothing needs to change", substring = true).assertExists()
+        shown.value = SyncResult.Measured(20f, 2f, 23)
+        tvDelay = SoundDelay.MIDDLE
+        compose.onNodeWithText("set Delay sound to: Off", substring = true).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w369dp-h880dp-420dpi")
+    fun `the measuring screen explains itself first`() {
+        measure(null)
+        compose.onNodeWithText("Start measuring").assertExists()
+        save("measure")
+    }
+
+    @Test
+    @Config(qualifiers = "w707dp-h823dp-420dpi")
+    fun `the measuring screen runs unfolded`() {
+        measure(null, progress = 0.4f)
+        save("measure-unfolded")
     }
 
     private fun volumeFocused() =

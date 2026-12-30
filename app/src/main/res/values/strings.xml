@@ -44,7 +44,7 @@
     <string name="percent">%1$d%%</string>
 
     <string name="check_sound">Check sound reaches Audily</string>
-    <string name="check_sound_detail">This also lets Audily match loudness. Android asks for microphone access, but Audily never listens to the microphone.</string>
+    <string name="check_sound_detail">This also lets Audily match loudness. Android asks for microphone access, but Audily uses the microphone only when you measure a TV\'s sync.</string>
     <string name="auto_refused">Auto needs microphone access to read what is playing. You can allow it in Android\'s settings for Audily.</string>
     <string name="compare">Compare at the same loudness</string>
     <string name="original">Original</string>
@@ -78,8 +78,30 @@
     <string name="sync_on">Audily is on. Turn off</string>
     <string name="sync_off">Audily is off. Turn on</string>
     <string name="sync_help">The screen flashes about once a second. The beep should start as the bars meet. If it comes too early, delay the sound. If it comes too late, keep the delay off, because Audily can\'t make sound earlier.</string>
-    <string name="sync_help_tv">The screen flashes. The beep should start as the bars meet. Too early: delay the sound here. Too late: keep the delay off and use Settings &gt; Display &amp; sound &gt; Advanced settings &gt; Audio video sync.</string>
+    <string name="sync_help_tv">The screen flashes. Measure it with Audily on your phone, or by ear: the beep should start as the bars meet. Too early: delay the sound here. Too late: keep the delay off and use Settings &gt; Display &amp; sound &gt; Advanced settings &gt; Audio video sync.</string>
     <string name="delay">Delay sound</string>
     <string name="delay_none">Off</string>
     <string name="delay_about">About %1$d ms</string>
+    <string name="measure">Measure a TV\'s sync with this phone</string>
+    <string name="measure_title">Measure sync</string>
+    <string name="measure_permission">Audily needs the camera to see the flashes and the microphone to hear the beeps. It keeps only the timing. Nothing is saved or sent.</string>
+    <string name="measure_refused">Both are needed. If Android no longer asks, allow them in Android\'s settings for Audily.</string>
+    <string name="measure_allow">Allow camera and microphone</string>
+    <string name="measure_steps">1. On the TV, open Audily and choose Check sound and picture sync.\n2. Sit where you usually watch. Prop the phone up so the whole TV picture shows below.\n3. Keep the room quiet and start.</string>
+    <string name="measure_tv_delay">Delay set on the TV now</string>
+    <string name="measure_start">Start measuring</string>
+    <string name="measure_again">Measure again</string>
+    <string name="measure_running">Measuring for 25 seconds. Keep the phone still.</string>
+    <string name="measure_early">Sound is %1$d ms early</string>
+    <string name="measure_late">Sound is %1$d ms late</string>
+    <string name="measure_exact">Sound is on time</string>
+    <string name="measure_margin">Give or take about %1$d ms, from %2$d flashes.</string>
+    <string name="measure_in_sync">That is within what this phone can measure, so nothing needs to change.</string>
+    <string name="measure_set_delay">On the TV, set Delay sound to: %1$s. Then set the same below and measure again.</string>
+    <string name="measure_advance">Audily can\'t make sound earlier. On the TV, set Delay sound to Off. On a Shield, then open Settings &gt; Display &amp; sound &gt; Advanced settings &gt; Audio video sync and move sound about %1$d ms earlier.</string>
+    <string name="measure_longest">This is more than Audily can delay. Use the longest delay, and the sync setting of the TV or soundbar for the rest.</string>
+    <string name="measure_no_camera">The camera isn\'t available. Close other camera apps, then open this screen again.</string>
+    <string name="measure_no_flash">No flashes seen. Check that the sync test is running and the whole TV picture is in view.</string>
+    <string name="measure_no_beep">No beeps heard. Turn the TV up or move closer.</string>
+    <string name="measure_unsteady">The flashes and beeps didn\'t line up steadily. Keep the phone still and the room quiet, then try again.</string>
 </resources>

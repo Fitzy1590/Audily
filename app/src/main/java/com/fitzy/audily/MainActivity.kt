@@ -101,6 +101,8 @@ open class MainActivity : ComponentActivity() {
                 onCompare = EffectService::compare,
                 onAddTile = if (isTv || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) null else ::addTile,
                 onSync = { startActivity(Intent(this, SyncActivity::class.java)) },
+                onMeasure = { startActivity(Intent(this, MeasureActivity::class.java)) }
+                    .takeIf { !isTv && packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA) },
             )
             if (quick) {
                 val edge = if (isTv) 48.dp else 16.dp

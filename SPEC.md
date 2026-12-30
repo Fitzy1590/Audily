@@ -103,6 +103,16 @@ Luke heard voices slightly out of sync on the Shield with 0.10, and sound possib
 
 1. **Given** the main screen or quick panel and a keyboard, **then** 1 to 6 pick a preset in the order of the preset table, A switches Auto and P switches Audily.
 
+### Story 7: The phone measures the TV's sync (P1)
+
+On 2026-12-30 Luke asked for a test that finds the delay, shows it, and lets them set it. The Shield has no camera or usable microphone, so the phone measures and Luke sets the result on the TV. Sending it over the network would need the internet permission, which FR-008 rules out.
+
+1. **Given** the sync test runs on the TV, **when** Luke starts the measurement on the phone, **then** after 25 seconds the phone shows how early or late the sound is, a margin, and the delay to set.
+2. **Given** a flash or a beep is missing, or they do not line up, **then** the phone says which and shows no number.
+3. **Given** sound is late, **then** the phone advises the TV device's own setting, because Audily cannot make sound earlier.
+
+Android stamps camera frames and microphone samples on one clock on phones that report a `REALTIME` camera clock. The margin adds an estimated 10 ms for the camera and microphone paths, or 40 ms without that clock. [UNCERTAIN: neither figure has been measured on the Fold 6]
+
 ### Edge cases
 
 - A phone call, Bluetooth change, HDMI change or audio server restart: reattach once, then report the real state.
@@ -119,7 +129,7 @@ Luke heard voices slightly out of sync on the Shield with 0.10, and sound possib
 - **FR-005**: The analyzer MUST wait 3.5 s of uninterrupted lead before switching presets.
 - **FR-006**: Volume MUST run from 0% to 200% (+6.02 dB) with peaks held back at all times. When loud sound leaves little room for the boost, the screen MUST say so.
 - **FR-007**: The interface MUST show which features are unavailable for the current source.
-- **FR-008**: Audio MUST NOT be stored or sent. The app does not request the internet permission. Notification access is used only to find the playing app, and every notification type is switched off.
+- **FR-008**: Audio and camera pictures MUST NOT be stored or sent. The camera and the microphone run only on the measuring screen. The app does not request the internet permission. Notification access is used only to find the playing app, and every notification type is switched off.
 - **FR-009**: Diagnostic logging MUST be off by default. One tap exports a redacted `.txt` with system details, state and timestamped errors.
 - **FR-010**: Background operation MUST use a foreground service with a visible notification and a stop action.
 - **FR-011**: Loudness matching MUST change an app's level by -3 to +6 dB at most, no faster than 1 dB a second, and MUST stay off when the device volume is unknown and not full.

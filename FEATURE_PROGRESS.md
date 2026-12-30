@@ -29,6 +29,7 @@ Updated 2026-12-30.
 - [x] Night by the clock, back after restart, keyboard shortcuts (0.13). Unit tested, not tried on a device
 - [x] Audit fixes (0.13): app name kept out of diagnostics, sync video restarts on return, notification rebuilt only on a preset change, app name loaded once, Auto permission survives a fold
 - [x] Colours from 2026-12-30 (0.13). Seen in rendered screenshots, not on a device
+- [x] Sync measurement with the phone (0.15). Proven on made-up signals only, not yet tried on a device
 - Dropped by Luke: studio engine and player
 
 ## Open risks
