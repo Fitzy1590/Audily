@@ -23,13 +23,15 @@ fun Context.hasMediaAccess() = try {
 }
 
 /** Null without access, or when nothing that reports its state is playing. */
-fun Context.playingApp(): PlayingApp? {
+/** [last] is reused while the same app plays, so its name is not loaded every second. */
+fun Context.playingApp(last: PlayingApp? = null): PlayingApp? {
     val session = try {
         // Android lists the most relevant session first.
         sessions().firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
     } catch (_: SecurityException) {
         null
     } ?: return null
+    if (session.packageName == last?.packageName) return last
     val info = try {
         packageManager.getApplicationInfo(session.packageName, 0)
     } catch (_: PackageManager.NameNotFoundException) {

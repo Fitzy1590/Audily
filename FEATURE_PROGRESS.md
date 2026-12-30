@@ -26,9 +26,14 @@ Updated 2026-12-30.
 - [x] Loudness matching between apps. Not yet heard on a device
 - [x] Comparison with the original at equal loudness. Not yet heard on a device
 - [x] Sync test and sound delay (0.12). Not yet tried on a device
+- [x] Night by the clock, back after restart, keyboard shortcuts (0.13). Unit tested, not tried on a device
+- [x] Audit fixes (0.13): app name kept out of diagnostics, sync video restarts on return, notification rebuilt only on a preset change, app name loaded once, Auto permission survives a fold
+- [x] Colours from 2026-12-30 (0.13). Seen in rendered screenshots, not on a device
 - Dropped by Luke: studio engine and player
 
 ## Open risks
+
+- After a restart, Android may not let Audily hear the mix until it is opened once, which would pause Auto and loudness matching. Untested.
 
 - Equal loudness is estimated, usually within 1.4 dB and at most 2.2 dB out against Android's own code. Judge presets by tone, not by a small level difference.
 - The analyzer limits come from three speech and five music recordings, so expect wrong picks. Drum and bass sounds like speech to the level measure and is caught only by its bass.

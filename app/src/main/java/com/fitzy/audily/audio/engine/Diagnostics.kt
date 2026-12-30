@@ -31,7 +31,8 @@ object Diagnostics {
         appendLine("Audily $version")
         appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, API ${Build.VERSION.SDK_INT}")
         appendLine("Exported: ${Instant.now()}")
-        appendLine("State: $state")
+        // The playing app says what someone watches, so it stays out of the file.
+        appendLine("State: ${state.copy(app = null)}")
         appendLine("Settings: $settings")
         appendLine(if (on) "Events:" else "Events: logging is off")
         synchronized(events) { events.forEach(::appendLine) }

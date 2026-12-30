@@ -40,6 +40,11 @@ enum class SoundDelay(val frameMs: Float, val aboutMs: Int) {
     NONE(0f, 0), SHORTEST(5f, 4), SHORT(10f, 10), MIDDLE(20f, 20), LONG(40f, 40), LONGEST(80f, 85),
 }
 
+const val NIGHT_FROM = 22
+const val NIGHT_TO = 7
+
+fun isNight(hour: Int) = hour >= NIGHT_FROM || hour < NIGHT_TO
+
 /** What the user has chosen. Choosing a preset resets the tuning to that preset's values. */
 data class Settings(
     val preset: Preset = Preset.TV_NEWS,
@@ -52,13 +57,15 @@ data class Settings(
     val matchLoudness: Boolean = true,
     /** Belongs to the TV and speaker, not to the sound, so presets never change it. */
     val delay: SoundDelay = SoundDelay.NONE,
+    /** Use Night by itself from [NIGHT_FROM] to [NIGHT_TO]. */
+    val nightHours: Boolean = false,
 ) {
     fun with(preset: Preset, auto: Boolean = false) = withTone(Settings(preset), auto)
 
     /** Takes the sound of [other] and keeps what is not part of it. */
     fun withTone(other: Settings, auto: Boolean) =
-        other.copy(volumePercent = volumePercent, auto = auto, matchLoudness = matchLoudness, delay = delay)
+        other.copy(volumePercent = volumePercent, auto = auto, matchLoudness = matchLoudness, delay = delay, nightHours = nightHours)
 
     /** Only what shapes the sound, for comparing and remembering. */
-    fun tone() = copy(volumePercent = 100, auto = false, matchLoudness = true, delay = SoundDelay.NONE)
+    fun tone() = copy(volumePercent = 100, auto = false, matchLoudness = true, delay = SoundDelay.NONE, nightHours = false)
 }

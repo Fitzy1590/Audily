@@ -198,11 +198,11 @@ class ScreenTest {
         save("tv-auto")
         press(Key.DirectionLeft)
         compose.onNodeWithText("Turn off").assertIsFocused()
-        repeat(5) { press(Key.DirectionDown) }
+        repeat(6) { press(Key.DirectionDown) }
         compose.onNodeWithText("Export diagnostics").assertIsFocused()
         save("tv-extras")
         message.value = compose.activity.getString(R.string.app_access_missing)
-        repeat(3) { press(Key.DirectionUp) }
+        repeat(4) { press(Key.DirectionUp) }
         compose.onNodeWithText("Let Audily see which app is playing").assertIsFocused()
         compose.onNodeWithText("allow_listener", substring = true).assertIsDisplayed()
         save("tv-message")
